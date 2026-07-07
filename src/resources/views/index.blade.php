@@ -353,12 +353,12 @@
                                         'diff' => $match['diff'] ?? [],
                                     ];
                                 ?>
-                                @if($match['has_doctrine'] ?? false)
+                                @if(count($match['doctrine_options'] ?? []) > 0 || ($match['has_doctrine'] ?? false))
                                     <button
                                         type="button"
                                         class="btn btn-default btn-xs capital-tracker-compare-fit"
                                         data-compare='{!! e(json_encode($comparePayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
-                                        title="Compare to doctrine">
+                                        title="Compare doctrines">
                                         <i class="fas fa-list-ul"></i>
                                     </button>
                                 @endif
