@@ -1,0 +1,430 @@
+<?php
+
+namespace Raikia\SeatCapitalTracker\Services;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Raikia\SeatCapitalTracker\Models\TrackedEntity;
+use Seat\Eveapi\Models\Assets\CharacterAsset;
+use Seat\Eveapi\Models\Character\CharacterInfo;
+use Seat\Eveapi\Models\Character\CharacterSkill;
+use Seat\Eveapi\Models\Location\CharacterLocation;
+use Seat\Eveapi\Models\Location\CharacterShip;
+
+class CapitalPilotDashboard
+{
+    private CapitalShipCatalog $catalog;
+
+    public function __construct(CapitalShipCatalog $catalog)
+    {
+        $this->catalog = $catalog;
+    }
+
+    public function pilots(Request $request, bool $includeSupercaps = true): Collection
+    {
+        return $this->buildRows($includeSupercaps)
+            ->filter(fn (array $row) => count($row['eligible_group_names']) > 0)
+            ->sortBy([
+                ['supercapital_ready', 'desc'],
+                ['capital_ready', 'desc'],
+                ['main_character_name', 'asc'],
+                ['character_name', 'asc'],
+            ])
+            ->values();
+    }
+
+    public function hulls(Request $request, bool $includeSupercaps = true): Collection
+    {
+        return $this->buildRows($includeSupercaps)
+            ->flatMap(function (array $row) {
+                return collect($row['assets'])->map(function (array $asset) use ($row) {
+                    return array_merge($asset, [
+                        'character_id' => $row['character_id'],
+                        'character_name' => $row['character_name'],
+                        'main_character_id' => $row['main_character_id'],
+                        'main_character_name' => $row['main_character_name'],
+                        'ship_class' => CapitalShipCatalog::SHIP_GROUPS[$asset['group_id'] ?? null] ?? null,
+                    ]);
+                });
+            })
+            ->sortBy([
+                ['main_character_name', 'asc'],
+                ['character_name', 'asc'],
+                ['group_name', 'asc'],
+                ['type_name', 'asc'],
+            ])
+            ->values();
+    }
+
+    public function summary(bool $includeSupercaps = true): array
+    {
+        $rows = $this->buildRows($includeSupercaps);
+
+        $summary = [
+            'tracked_entities' => TrackedEntity::query()->count(),
+            'pilots' => $rows->count(),
+            'capital_assets' => $this->countAssetsByClass($rows, 'capital'),
+            'with_assets' => $rows->filter(fn (array $row) => count($row['assets']) > 0)->count(),
+            'total_hulls' => $rows->sum(fn (array $row) => count($row['assets'])),
+        ];
+
+        if ($includeSupercaps) {
+            $summary['supercapital_assets'] = $this->countAssetsByClass($rows, 'supercapital');
+            $summary['supercarrier_assets'] = $this->countAssetsByGroup($rows, 659);
+            $summary['titan_assets'] = $this->countAssetsByGroup($rows, 30);
+        }
+
+        return $summary;
+    }
+
+    private function filteredRows(Request $request, bool $includeSupercaps): Collection
+    {
+        $rows = $this->buildRows($includeSupercaps);
+        $search = trim((string) $request->get('search', ''));
+        $class = $request->get('class');
+        $ownership = $request->get('ownership');
+
+        return $rows
+            ->when($search !== '', function (Collection $rows) use ($search) {
+                $needle = mb_strtolower($search);
+
+                return $rows->filter(function (array $row) use ($needle) {
+                    return str_contains(mb_strtolower(implode(' ', [
+                        $row['main_character_name'],
+                        $row['character_name'],
+                        $row['corporation_name'],
+                        $row['alliance_name'],
+                        implode(' ', $row['eligible_group_names']),
+                        implode(' ', collect($row['assets'])->pluck('type_name')->all()),
+                    ])), $needle);
+                });
+            })
+            ->when($class === 'capital', function (Collection $rows) {
+                return $rows->filter(fn (array $row) => $row['capital_ready']);
+            })
+            ->when($includeSupercaps && $class === 'supercapital', function (Collection $rows) {
+                return $rows->filter(fn (array $row) => $row['supercapital_ready']);
+            })
+            ->when($ownership === 'owned', function (Collection $rows) {
+                return $rows->filter(fn (array $row) => count($row['assets']) > 0);
+            })
+            ->when($ownership === 'missing', function (Collection $rows) {
+                return $rows->filter(fn (array $row) => count($row['assets']) === 0);
+            });
+    }
+
+    private function buildRows(bool $includeSupercaps): Collection
+    {
+        $trackedEntities = TrackedEntity::query()->get();
+
+        if ($trackedEntities->isEmpty()) {
+            return collect();
+        }
+
+        $characters = $this->trackedCharacters($trackedEntities);
+        $requirements = $this->catalog->requirementsByShipType($includeSupercaps);
+        $shipTypeIds = $requirements->keys()->all();
+        $characterIds = $characters->pluck('character_id')->all();
+
+        if ($characters->isEmpty() || $requirements->isEmpty()) {
+            return collect();
+        }
+
+        $skillsByCharacter = CharacterSkill::query()
+            ->whereIn('character_id', $characterIds)
+            ->whereIn('skill_id', $requirements->pluck('requirements')->flatten(1)->pluck('skill_id')->push(CapitalShipCatalog::JUMP_DRIVE_CALIBRATION_TYPE_ID)->unique()->all())
+            ->get(['character_id', 'skill_id', 'trained_skill_level'])
+            ->groupBy('character_id')
+            ->map(fn (Collection $skills) => $skills->pluck('trained_skill_level', 'skill_id'));
+
+        $assetsByCharacter = CharacterAsset::query()
+            ->with('type.group', 'station', 'structure', 'solar_system')
+            ->whereIn('character_id', $characterIds)
+            ->whereIn('type_id', $shipTypeIds)
+            ->get()
+            ->groupBy('character_id');
+
+        $shipsByCharacter = CharacterShip::query()
+            ->with('type.group')
+            ->whereIn('character_id', $characterIds)
+            ->whereIn('ship_type_id', $shipTypeIds)
+            ->get()
+            ->keyBy('character_id');
+
+        $shipItemIds = $assetsByCharacter
+            ->flatten(1)
+            ->pluck('item_id')
+            ->merge($shipsByCharacter->pluck('ship_item_id'))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $contentsByCharacterAndShip = CharacterAsset::query()
+            ->with('type')
+            ->whereIn('character_id', $characterIds)
+            ->whereIn('location_id', $shipItemIds->all() ?: [0])
+            ->get()
+            ->groupBy(fn (CharacterAsset $asset) => $asset->character_id . ':' . $asset->location_id);
+
+        $locations = CharacterLocation::query()
+            ->with('solar_system', 'station', 'structure')
+            ->whereIn('character_id', $characterIds)
+            ->get()
+            ->keyBy('character_id');
+
+        return $characters->map(function (CharacterInfo $character) use ($requirements, $skillsByCharacter, $assetsByCharacter, $shipsByCharacter, $contentsByCharacterAndShip, $locations, $includeSupercaps) {
+            $skills = $skillsByCharacter->get($character->character_id, collect());
+            $eligibleShips = $requirements->filter(function (array $ship) use ($skills) {
+                return $ship['requirements']->every(function (array $requirement) use ($skills) {
+                    return (int) $skills->get($requirement['skill_id'], 0) >= $requirement['level'];
+                });
+            });
+
+            $assets = $assetsByCharacter->get($character->character_id, collect())
+                ->map(function (CharacterAsset $asset) use ($contentsByCharacterAndShip) {
+                    return $this->formatAsset($asset, $contentsByCharacterAndShip->get($asset->character_id . ':' . $asset->item_id, collect()));
+                })
+                ->values();
+            $currentLocation = $this->formatCharacterLocation($locations->get($character->character_id));
+            $currentShip = $shipsByCharacter->get($character->character_id);
+
+            if ($currentShip) {
+                $currentShipAsset = $this->formatCurrentShip($currentShip, $currentLocation, $contentsByCharacterAndShip->get($currentShip->character_id . ':' . $currentShip->ship_item_id, collect()));
+                $assets = $assets
+                    ->reject(fn (array $asset) => $asset['item_id'] !== null && $asset['item_id'] === $currentShipAsset['item_id'])
+                    ->prepend($currentShipAsset)
+                    ->values();
+            }
+
+            $assetsByGroup = $assets->groupBy('group_id');
+            $eligibleGroups = $eligibleShips
+                ->groupBy('group_id')
+                ->map(fn (Collection $ships) => [
+                    'group_name' => $ships->first()['group_name'],
+                    'class' => $ships->first()['class'],
+                    'ships' => $ships->pluck('name')->values()->all(),
+                ]);
+            $readinessByGroup = collect($this->catalog->groupColumns($includeSupercaps))
+                ->mapWithKeys(function (string $label, int $groupId) use ($eligibleGroups, $assetsByGroup) {
+                    return [
+                        $groupId => [
+                            'label' => $label,
+                            'eligible' => $eligibleGroups->has($groupId),
+                            'ships' => $eligibleGroups->get($groupId)['ships'] ?? [],
+                            'assets' => $assetsByGroup->get($groupId, collect())->values()->all(),
+                        ],
+                    ];
+                })
+                ->all();
+
+            return [
+                'character_id' => $character->character_id,
+                'character_name' => $character->name,
+                'main_character_id' => optional(optional($character->user)->main_character)->character_id,
+                'main_character_name' => optional(optional($character->user)->main_character)->name ?: optional($character->user)->name,
+                'corporation_id' => optional($character->affiliation)->corporation_id,
+                'corporation_name' => optional(optional($character->affiliation)->corporation)->name,
+                'alliance_id' => optional($character->affiliation)->alliance_id,
+                'alliance_name' => optional(optional($character->affiliation)->alliance)->name,
+                'eligible_group_names' => $eligibleShips->pluck('group_name')->unique()->sort()->values()->all(),
+                'readiness_by_group' => $readinessByGroup,
+                'capital_ready' => $eligibleShips->contains(fn (array $ship) => $ship['class'] === 'capital'),
+                'supercapital_ready' => $eligibleShips->contains(fn (array $ship) => $ship['class'] === 'supercapital'),
+                'jump_calibration_v' => (int) $skills->get(CapitalShipCatalog::JUMP_DRIVE_CALIBRATION_TYPE_ID, 0) >= 5,
+                'assets' => $assets->all(),
+                'assets_by_group' => $assetsByGroup
+                    ->map(fn (Collection $groupAssets) => $groupAssets->values()->all())
+                    ->all(),
+                'current_location' => $currentLocation,
+            ];
+        })
+            ->filter()
+            ->values();
+    }
+
+    private function trackedCharacters(Collection $trackedEntities): Collection
+    {
+        $corporationIds = $trackedEntities
+            ->where('entity_type', TrackedEntity::TYPE_CORPORATION)
+            ->pluck('entity_id')
+            ->all();
+        $allianceIds = $trackedEntities
+            ->where('entity_type', TrackedEntity::TYPE_ALLIANCE)
+            ->pluck('entity_id')
+            ->all();
+
+        return CharacterInfo::query()
+            ->with('affiliation.corporation', 'affiliation.alliance', 'user.main_character')
+            ->whereHas('affiliation', function ($query) use ($corporationIds, $allianceIds) {
+                $query->when(count($corporationIds) > 0 || count($allianceIds) > 0, function ($query) use ($corporationIds, $allianceIds) {
+                    $query->where(function ($inner) use ($corporationIds, $allianceIds) {
+                        if (count($corporationIds) > 0) {
+                            $inner->orWhereIn('corporation_id', $corporationIds);
+                        }
+
+                        if (count($allianceIds) > 0) {
+                            $inner->orWhereIn('alliance_id', $allianceIds);
+                        }
+                    });
+                });
+            })
+            ->orderBy('name')
+            ->get(['character_id', 'name']);
+    }
+
+    private function hasAssetClass(array $row, string $class): bool
+    {
+        return collect($row['assets'])->contains(function (array $asset) use ($class) {
+            return (CapitalShipCatalog::SHIP_GROUPS[$asset['group_id'] ?? null] ?? null) === $class;
+        });
+    }
+
+    private function countAssetsByClass(Collection $rows, string $class): int
+    {
+        return $rows->sum(function (array $row) use ($class) {
+            return collect($row['assets'])->filter(function (array $asset) use ($class) {
+                return (CapitalShipCatalog::SHIP_GROUPS[$asset['group_id'] ?? null] ?? null) === $class;
+            })->count();
+        });
+    }
+
+    private function countAssetsByGroup(Collection $rows, int $groupId): int
+    {
+        return $rows->sum(function (array $row) use ($groupId) {
+            return collect($row['assets'])->where('group_id', $groupId)->count();
+        });
+    }
+
+    private function formatAsset(CharacterAsset $asset, Collection $contents): array
+    {
+        return [
+            'item_id' => $asset->item_id,
+            'type_id' => $asset->type_id,
+            'type_name' => optional($asset->type)->typeName ?: ('Type #' . $asset->type_id),
+            'group_id' => optional(optional($asset->type)->group)->groupID,
+            'group_name' => optional(optional($asset->type)->group)->groupName,
+            'location' => $this->formatAssetLocation($asset),
+            'location_flag' => $asset->location_flag,
+            'name' => $asset->name,
+            'source' => 'asset',
+            'fit_items' => $this->formatFitItems($contents),
+        ];
+    }
+
+    private function formatCurrentShip(CharacterShip $ship, ?string $currentLocation, Collection $contents): array
+    {
+        return [
+            'item_id' => $ship->ship_item_id,
+            'type_id' => $ship->ship_type_id,
+            'type_name' => optional($ship->type)->typeName ?: ('Type #' . $ship->ship_type_id),
+            'group_id' => optional(optional($ship->type)->group)->groupID,
+            'group_name' => optional(optional($ship->type)->group)->groupName,
+            'location' => $currentLocation ?: 'Current location unknown',
+            'location_flag' => 'Current Ship',
+            'name' => $ship->ship_name,
+            'source' => 'current_ship',
+            'fit_items' => $this->formatFitItems($contents),
+        ];
+    }
+
+    private function formatFitItems(Collection $contents): array
+    {
+        return $contents
+            ->map(fn (CharacterAsset $asset) => [
+                'type_id' => $asset->type_id,
+                'type_name' => optional($asset->type)->typeName ?: ('Type #' . $asset->type_id),
+                'quantity' => max(1, (int) $asset->quantity),
+                'flag' => $asset->location_flag,
+                'slot_group' => $this->slotGroup($asset->location_flag),
+            ])
+            ->sortBy([
+                ['slot_group', 'asc'],
+                ['type_name', 'asc'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function slotGroup($flag): string
+    {
+        $flagName = is_string($flag) ? $flag : '';
+        $flagNumber = is_numeric($flag) ? (int) $flag : null;
+
+        if (preg_match('/^HiSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 27 && $flagNumber <= 34)) {
+            return 'High Slots';
+        }
+
+        if (preg_match('/^MedSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 19 && $flagNumber <= 26)) {
+            return 'Medium Slots';
+        }
+
+        if (preg_match('/^LoSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 11 && $flagNumber <= 18)) {
+            return 'Low Slots';
+        }
+
+        if (preg_match('/^RigSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 92 && $flagNumber <= 99)) {
+            return 'Rigs';
+        }
+
+        if (strcasecmp($flagName, 'DroneBay') === 0 || $flagNumber === 87) {
+            return 'Drone Bay';
+        }
+
+        if (in_array($flagName, ['Cargo', 'SpecializedAmmoHold', 'SpecializedFuelBay'], true)
+            || ($flagNumber !== null && in_array($flagNumber, [5, 133], true))) {
+            return 'Cargo';
+        }
+
+        if (preg_match('/^ServiceSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 164 && $flagNumber <= 171)) {
+            return 'Service Slots';
+        }
+
+        return 'Other';
+    }
+
+    private function formatAssetLocation(CharacterAsset $asset): string
+    {
+        if ($asset->location_flag === 'AssetSafety') {
+            return 'Asset Safety';
+        }
+
+        if ($asset->location_type === 'station' && filled(optional($asset->station)->name)) {
+            return $asset->station->name;
+        }
+
+        if ($asset->location_type === 'solar_system' && filled(optional($asset->solar_system)->name)) {
+            return $asset->solar_system->name;
+        }
+
+        if (filled(optional($asset->structure)->name)) {
+            return $asset->structure->name;
+        }
+
+        if (filled($asset->map_name)) {
+            return $asset->map_name;
+        }
+
+        return 'Location #' . $asset->location_id;
+    }
+
+    private function formatCharacterLocation(?CharacterLocation $location): ?string
+    {
+        if (!$location) {
+            return null;
+        }
+
+        if (filled(optional($location->structure)->name)) {
+            return $location->structure->name;
+        }
+
+        if (filled(optional($location->station)->stationName)) {
+            return $location->station->stationName;
+        }
+
+        if (filled(optional($location->solar_system)->name)) {
+            return $location->solar_system->name;
+        }
+
+        return null;
+    }
+}

@@ -1,0 +1,36 @@
+{
+    "name": "raikia/seat-capital-tracker",
+    "description": "Capital and supercapital pilot tracking for EVE Online SeAT.",
+    "type": "seat-plugin",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Raikia",
+            "email": "raikia@protonmail.com"
+        }
+    ],
+    "require": {
+        "eveseat/services": "^5.0",
+        "eveseat/eveapi": "^5.0",
+        "eveseat/web": "^5.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Raikia\\SeatCapitalTracker\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Raikia\\SeatCapitalTracker\\CapitalTrackerServiceProvider"
+            ]
+        },
+        "seat": {
+            "name": "Capital Tracker",
+            "icon": "fas fa-rocket",
+            "route": "capital-tracker.index"
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
