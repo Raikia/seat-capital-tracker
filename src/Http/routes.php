@@ -23,6 +23,14 @@ Route::group([
             'as' => 'capital-tracker.settings.search.alliances',
             'uses' => 'CapitalTrackerSettingsController@searchAlliances',
         ]);
+        Route::get('/settings/search/saved-fittings', [
+            'as' => 'capital-tracker.settings.search.saved-fittings',
+            'uses' => 'CapitalTrackerSettingsController@searchSavedFittings',
+        ]);
+        Route::get('/settings/saved-fittings/{fittingId}', [
+            'as' => 'capital-tracker.settings.saved-fittings.show',
+            'uses' => 'CapitalTrackerSettingsController@showSavedFitting',
+        ]);
         Route::post('/settings/entities', [
             'as' => 'capital-tracker.settings.entities.store',
             'uses' => 'CapitalTrackerSettingsController@storeEntity',
@@ -30,6 +38,18 @@ Route::group([
         Route::delete('/settings/entities/{entity}', [
             'as' => 'capital-tracker.settings.entities.destroy',
             'uses' => 'CapitalTrackerSettingsController@destroyEntity',
+        ]);
+        Route::post('/settings/doctrine-fits', [
+            'as' => 'capital-tracker.settings.doctrine-fits.store',
+            'uses' => 'CapitalTrackerSettingsController@storeDoctrineFit',
+        ]);
+        Route::put('/settings/doctrine-fits/{doctrineFit}', [
+            'as' => 'capital-tracker.settings.doctrine-fits.update',
+            'uses' => 'CapitalTrackerSettingsController@updateDoctrineFit',
+        ]);
+        Route::delete('/settings/doctrine-fits/{doctrineFit}', [
+            'as' => 'capital-tracker.settings.doctrine-fits.destroy',
+            'uses' => 'CapitalTrackerSettingsController@destroyDoctrineFit',
         ]);
     });
 });

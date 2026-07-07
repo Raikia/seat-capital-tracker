@@ -14,10 +14,14 @@ use Seat\Eveapi\Models\Location\CharacterShip;
 class CapitalPilotDashboard
 {
     private CapitalShipCatalog $catalog;
+    private DoctrineFitMatcher $doctrineMatcher;
+    private EveAssetFlagMapper $flagMapper;
 
-    public function __construct(CapitalShipCatalog $catalog)
+    public function __construct(CapitalShipCatalog $catalog, DoctrineFitMatcher $doctrineMatcher, EveAssetFlagMapper $flagMapper)
     {
         $this->catalog = $catalog;
+        $this->doctrineMatcher = $doctrineMatcher;
+        $this->flagMapper = $flagMapper;
     }
 
     public function pilots(Request $request, bool $includeSupercaps = true): Collection
@@ -36,15 +40,20 @@ class CapitalPilotDashboard
     public function hulls(Request $request, bool $includeSupercaps = true): Collection
     {
         return $this->buildRows($includeSupercaps)
-            ->flatMap(function (array $row) {
-                return collect($row['assets'])->map(function (array $asset) use ($row) {
-                    return array_merge($asset, [
+            ->flatMap(function (array $row) use ($includeSupercaps) {
+                return collect($row['assets'])->map(function (array $asset) use ($row, $includeSupercaps) {
+                    $hull = array_merge($asset, [
                         'character_id' => $row['character_id'],
                         'character_name' => $row['character_name'],
                         'main_character_id' => $row['main_character_id'],
                         'main_character_name' => $row['main_character_name'],
                         'ship_class' => CapitalShipCatalog::SHIP_GROUPS[$asset['group_id'] ?? null] ?? null,
                     ]);
+
+                    $hull['dread_weapon_profile'] = $this->dreadWeaponProfile($hull);
+                    $hull['doctrine_match'] = $this->doctrineMatcher->bestMatch($hull, $includeSupercaps);
+
+                    return $hull;
                 });
             })
             ->sortBy([
@@ -160,7 +169,7 @@ class CapitalPilotDashboard
             ->values();
 
         $contentsByCharacterAndShip = CharacterAsset::query()
-            ->with('type')
+            ->with('type.group')
             ->whereIn('character_id', $characterIds)
             ->whereIn('location_id', $shipItemIds->all() ?: [0])
             ->get()
@@ -333,9 +342,11 @@ class CapitalPilotDashboard
             ->map(fn (CharacterAsset $asset) => [
                 'type_id' => $asset->type_id,
                 'type_name' => optional($asset->type)->typeName ?: ('Type #' . $asset->type_id),
+                'group_id' => optional(optional($asset->type)->group)->groupID,
+                'group_name' => optional(optional($asset->type)->group)->groupName,
                 'quantity' => max(1, (int) $asset->quantity),
                 'flag' => $asset->location_flag,
-                'slot_group' => $this->slotGroup($asset->location_flag),
+                'slot_group' => $this->flagMapper->slotGroup($asset->location_flag),
             ])
             ->sortBy([
                 ['slot_group', 'asc'],
@@ -345,41 +356,84 @@ class CapitalPilotDashboard
             ->all();
     }
 
-    private function slotGroup($flag): string
+    private function dreadWeaponProfile(array $hull): ?array
     {
-        $flagName = is_string($flag) ? $flag : '';
-        $flagNumber = is_numeric($flag) ? (int) $flag : null;
-
-        if (preg_match('/^HiSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 27 && $flagNumber <= 34)) {
-            return 'High Slots';
+        if ((int) ($hull['group_id'] ?? 0) !== 485) {
+            return null;
         }
 
-        if (preg_match('/^MedSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 19 && $flagNumber <= 26)) {
-            return 'Medium Slots';
+        $highSlotWeapons = collect($hull['fit_items'] ?? [])
+            ->where('slot_group', 'High Slots')
+            ->filter(function (array $item) {
+                $groupName = (string) ($item['group_name'] ?? '');
+
+                return str_contains($groupName, 'Weapon')
+                    || str_contains($groupName, 'Missile Launcher');
+            });
+
+        $hawWeapons = $highSlotWeapons->filter(fn (array $item) => $this->isHawDreadWeapon($item))->values();
+        $antiCapWeapons = $highSlotWeapons->filter(fn (array $item) => $this->isAntiCapDreadWeapon($item))->values();
+
+        if ($hawWeapons->isNotEmpty() && $antiCapWeapons->isNotEmpty()) {
+            return [
+                'type' => 'mixed',
+                'label' => 'Mixed',
+                'badge' => 'badge-warning',
+                'weapons' => $highSlotWeapons->pluck('type_name')->unique()->values()->all(),
+            ];
         }
 
-        if (preg_match('/^LoSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 11 && $flagNumber <= 18)) {
-            return 'Low Slots';
+        if ($hawWeapons->isNotEmpty()) {
+            return [
+                'type' => 'haw',
+                'label' => 'HAW',
+                'badge' => 'badge-info',
+                'weapons' => $hawWeapons->pluck('type_name')->unique()->values()->all(),
+            ];
         }
 
-        if (preg_match('/^RigSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 92 && $flagNumber <= 99)) {
-            return 'Rigs';
+        if ($antiCapWeapons->isNotEmpty()) {
+            return [
+                'type' => 'anti_cap',
+                'label' => 'Anti-Cap',
+                'badge' => 'badge-danger',
+                'weapons' => $antiCapWeapons->pluck('type_name')->unique()->values()->all(),
+            ];
         }
 
-        if (strcasecmp($flagName, 'DroneBay') === 0 || $flagNumber === 87) {
-            return 'Drone Bay';
-        }
+        return [
+            'type' => 'unknown',
+            'label' => 'Unknown',
+            'badge' => 'badge-secondary',
+            'weapons' => $highSlotWeapons->pluck('type_name')->unique()->values()->all(),
+        ];
+    }
 
-        if (in_array($flagName, ['Cargo', 'SpecializedAmmoHold', 'SpecializedFuelBay'], true)
-            || ($flagNumber !== null && in_array($flagNumber, [5, 133], true))) {
-            return 'Cargo';
-        }
+    private function isHawDreadWeapon(array $item): bool
+    {
+        $typeName = mb_strtolower((string) ($item['type_name'] ?? ''));
+        $groupName = mb_strtolower((string) ($item['group_name'] ?? ''));
 
-        if (preg_match('/^ServiceSlot\d+$/i', $flagName) || ($flagNumber !== null && $flagNumber >= 164 && $flagNumber <= 171)) {
-            return 'Service Slots';
-        }
+        return str_contains($groupName, 'rapid torpedo')
+            || str_contains($typeName, 'rapid torpedo')
+            || str_contains($typeName, 'quad mega pulse')
+            || str_contains($typeName, 'quad 800mm')
+            || str_contains($typeName, 'dual 1000mm')
+            || str_contains($typeName, 'high angle');
+    }
 
-        return 'Other';
+    private function isAntiCapDreadWeapon(array $item): bool
+    {
+        $typeName = mb_strtolower((string) ($item['type_name'] ?? ''));
+
+        return str_contains($typeName, 'capital torpedo')
+            || str_contains($typeName, 'xl torpedo')
+            || str_contains($typeName, 'ion siege')
+            || str_contains($typeName, 'dual giga')
+            || str_contains($typeName, 'quad 3500mm')
+            || str_contains($typeName, 'hexa 2500mm')
+            || str_contains($typeName, 'supratidal')
+            || str_contains($typeName, 'ultratidal');
     }
 
     private function formatAssetLocation(CharacterAsset $asset): string

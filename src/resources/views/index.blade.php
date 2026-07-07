@@ -42,6 +42,90 @@
         .capital-tracker-fit-modal-body .market-seeding-fit-slot-name .text-muted {
             color: inherit !important;
         }
+
+        .capital-tracker-compare-fit-grid {
+            display: grid;
+            gap: 1rem;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            margin-bottom: 1.5rem;
+        }
+
+        .capital-tracker-compare-fit-column .market-seeding-fit-panel {
+            min-height: 100%;
+            text-align: left;
+        }
+
+        .capital-tracker-compare-fit-column .market-seeding-fit-slot-name .text-muted {
+            color: inherit !important;
+        }
+
+        .capital-tracker-compare-fit-title {
+            font-weight: 600;
+            margin-bottom: .5rem;
+        }
+
+        .capital-tracker-compare-body .table {
+            margin-bottom: 1.25rem;
+        }
+
+        .capital-tracker-compare-section {
+            margin-top: 1.25rem;
+            overflow: hidden;
+            padding: 1rem 1rem .75rem;
+            border-top: 1px solid rgba(255, 255, 255, .12);
+        }
+
+        .capital-tracker-compare-section-header {
+            align-items: center;
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            justify-content: space-between;
+            margin-bottom: .5rem;
+        }
+
+        .capital-tracker-compare-section-title {
+            font-weight: 600;
+        }
+
+        .capital-tracker-compare-section .dataTables_wrapper {
+            padding: .25rem 0 0;
+        }
+
+        .capital-tracker-compare-section .dataTables_wrapper .row {
+            margin-left: 0;
+            margin-right: 0;
+        }
+
+        .capital-tracker-compare-section .dataTables_length,
+        .capital-tracker-compare-section .dataTables_filter {
+            margin-bottom: .75rem;
+        }
+
+        .capital-tracker-compare-section table.dataTable {
+            margin-bottom: .75rem !important;
+            margin-top: 0 !important;
+            width: 100% !important;
+        }
+
+        .capital-tracker-compare-section .dataTables_length select {
+            display: inline-block;
+            margin-left: .35rem;
+            margin-right: .35rem;
+            min-width: 72px;
+            width: auto;
+        }
+
+        .capital-tracker-compare-item-icon {
+            height: 28px;
+            width: 28px;
+        }
+
+        @media (max-width: 991.98px) {
+            .capital-tracker-compare-fit-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
     </style>
 
     <div class="card mb-4">
@@ -165,7 +249,7 @@
                                 @endif
                             </td>
                             @foreach($shipGroups as $groupId => $shipGroup)
-                                @php
+                                <?php
                                     $readiness = $pilot['readiness_by_group'][$groupId] ?? ['eligible' => false, 'ships' => [], 'assets' => []];
                                     $eligibleTooltip = collect($readiness['ships'])
                                         ->map(fn ($ship) => e($ship))
@@ -185,7 +269,7 @@
                                             return e($name);
                                         })
                                         ->implode('<br>');
-                                @endphp
+                                ?>
                                 <td class="text-center text-nowrap">
                                     @if($readiness['eligible'] && count($readiness['assets']) > 0)
                                         <span class="badge badge-primary" data-toggle="tooltip" data-html="true" title="{!! $assetTooltip !!}">Has One</span>
@@ -224,7 +308,8 @@
                         <th>Ship Name</th>
                         <th>Location</th>
                         <th>Source</th>
-                        <th class="text-right">Fit</th>
+                        <th>Fitting</th>
+                        <th class="text-right">View Fit</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -244,7 +329,24 @@
                                     <strong>{{ $hull['character_name'] ?: $hull['character_id'] }}</strong>
                                 </a>
                             </td>
-                            <td class="text-nowrap">{{ $hull['group_name'] ?: '-' }}</td>
+                            <td class="text-nowrap">
+                                {{ $hull['group_name'] ?: '-' }}
+                                @if(!empty($hull['dread_weapon_profile']))
+                                    <?php
+                                        $dreadProfile = $hull['dread_weapon_profile'];
+                                        $dreadTooltip = collect($dreadProfile['weapons'] ?? [])
+                                            ->map(fn ($weapon) => e($weapon))
+                                            ->implode('<br>');
+                                    ?>
+                                    <span
+                                        class="badge {{ $dreadProfile['badge'] }} ml-1"
+                                        data-toggle="tooltip"
+                                        data-html="true"
+                                        title="{!! $dreadTooltip ?: 'No dread weapons identified.' !!}">
+                                        {{ $dreadProfile['label'] }}
+                                    </span>
+                                @endif
+                            </td>
                             <td class="text-nowrap">
                                 <strong>{{ $hull['type_name'] }}</strong>
                                 @if(($hull['source'] ?? null) === 'current_ship')
@@ -265,19 +367,46 @@
                                     Asset
                                 @endif
                             </td>
+                            <td class="text-nowrap">
+                                <?php $match = $hull['doctrine_match'] ?? ['has_doctrine' => false, 'matched' => false, 'name' => 'Not Doctrine', 'percent' => 0]; ?>
+                                @if($match['matched'])
+                                    <span class="badge badge-success">{{ $match['name'] }} - {{ $match['percent'] }}%</span>
+                                @else
+                                    <span class="badge badge-secondary">Not Doctrine - {{ $match['percent'] }}%</span>
+                                @endif
+                            </td>
                             <td class="text-right text-nowrap">
-                                @php
+                                <?php
                                     $fitPayload = [
                                         'ship_type_id' => $hull['type_id'],
                                         'ship_type_name' => $hull['type_name'],
                                         'fitting_name' => $hull['name'] ?: $hull['type_name'],
                                         'items' => $hull['fit_items'] ?? [],
                                     ];
-                                @endphp
+                                    $comparePayload = [
+                                        'ship_type_name' => $hull['type_name'],
+                                        'ship_name' => $hull['name'] ?: $hull['type_name'],
+                                        'doctrine_name' => $match['doctrine_name'] ?? $match['name'] ?? 'Doctrine',
+                                        'percent' => $match['percent'] ?? 0,
+                                        'doctrine_fit' => $match['doctrine_fit'] ?? null,
+                                        'doctrine_options' => $match['doctrine_options'] ?? [],
+                                        'current_fit' => $fitPayload,
+                                        'diff' => $match['diff'] ?? [],
+                                    ];
+                                ?>
+                                @if($match['has_doctrine'] ?? false)
+                                    <button
+                                        type="button"
+                                        class="btn btn-default btn-xs capital-tracker-compare-fit"
+                                        data-compare='{!! e(json_encode($comparePayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
+                                        title="Compare to doctrine">
+                                        <i class="fas fa-list-ul"></i>
+                                    </button>
+                                @endif
                                 <button
                                     type="button"
                                     class="btn btn-default btn-xs capital-tracker-view-fit"
-                                    data-fit='@json($fitPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)'
+                                    data-fit='{!! e(json_encode($fitPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
                                     title="View current fit">
                                     <i class="fas fa-crosshairs"></i>
                                 </button>
@@ -285,7 +414,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-5">
+                            <td colspan="9" class="text-center text-muted py-5">
                                 No capital hulls found for the current filters.
                             </td>
                         </tr>
@@ -307,6 +436,24 @@
                 <div class="modal-body">
                     <div class="capital-tracker-fit-modal-body">
                         <div class="text-center text-muted">Loading fit...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="capital-tracker-compare-modal" tabindex="-1" role="dialog" aria-labelledby="capital-tracker-compare-modal-title" aria-hidden="true">
+        <div class="modal-dialog modal-xl" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="capital-tracker-compare-modal-title">Doctrine Comparison</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="capital-tracker-compare-body">
+                        <div class="text-center text-muted">Loading comparison...</div>
                     </div>
                 </div>
             </div>
@@ -398,6 +545,300 @@
                 });
             }
 
+            function dataJson($element, name, fallback) {
+                var raw = $element.attr('data-' + name);
+
+                if (raw === undefined || raw === null || raw === '') {
+                    return fallback;
+                }
+
+                try {
+                    return JSON.parse(raw);
+                } catch (error) {
+                    return fallback;
+                }
+            }
+
+            function escapeHtml(value) {
+                return String(value === undefined || value === null ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            function exportQuantity(row) {
+                var expected = parseInt(row.expected || 0, 10);
+                var actual = parseInt(row.actual || 0, 10);
+
+                return Math.max(0, expected - actual);
+            }
+
+            function multiBuyRows(rows) {
+                return (rows || []).map(function (row) {
+                    return {
+                        type_name: row.type_name || 'Unknown Item',
+                        quantity: exportQuantity(row)
+                    };
+                }).filter(function (row) {
+                    return row.quantity > 0;
+                });
+            }
+
+            function multiBuyText(rows) {
+                return multiBuyRows(rows).map(function (row) {
+                    return row.type_name + "\t" + row.quantity;
+                }).join("\n");
+            }
+
+            function renderCompareRows(rows) {
+                return rows.map(function (row) {
+                    var delta = parseInt(row.delta || 0, 10);
+                    var deltaText = delta > 0 ? '+' + delta : String(delta);
+                    var iconUrl = typeof window.marketSeedingTypeIconUrl === 'function'
+                        ? window.marketSeedingTypeIconUrl(row.type_id, 32)
+                        : '';
+                    var icon = iconUrl
+                        ? '<img src="' + escapeHtml(iconUrl) + '" alt="" class="capital-tracker-compare-item-icon">'
+                        : '';
+
+                    return '<tr>'
+                        + '<td class="text-center">' + icon + '</td>'
+                        + '<td>' + escapeHtml(row.type_name || 'Unknown Item') + '<div class="small text-muted">' + escapeHtml(row.slot_group || 'Other') + '</div></td>'
+                        + '<td class="text-right">' + escapeHtml(row.expected || 0) + '</td>'
+                        + '<td class="text-right">' + escapeHtml(row.actual || 0) + '</td>'
+                        + '<td class="text-right">' + escapeHtml(deltaText) + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+
+            function renderMatchedRows(rows) {
+                return rows.map(function (row) {
+                    var iconUrl = typeof window.marketSeedingTypeIconUrl === 'function'
+                        ? window.marketSeedingTypeIconUrl(row.type_id, 32)
+                        : '';
+                    var icon = iconUrl
+                        ? '<img src="' + escapeHtml(iconUrl) + '" alt="" class="capital-tracker-compare-item-icon">'
+                        : '';
+
+                    return '<tr>'
+                        + '<td class="text-center">' + icon + '</td>'
+                        + '<td>' + escapeHtml(row.type_name || 'Unknown Item') + '</td>'
+                        + '<td>' + escapeHtml(row.doctrine_slot_group || row.slot_group || 'Other') + '</td>'
+                        + '<td>' + escapeHtml(row.current_slot_group || 'Other') + '</td>'
+                        + '<td class="text-right">' + escapeHtml(row.actual || row.expected || 0) + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+
+            function renderCompareSection(title, rows, key, exportable) {
+                rows = rows || [];
+
+                if (!rows.length) {
+                    return '';
+                }
+
+                var exportRows = exportable ? multiBuyRows(rows) : [];
+                var exportButton = exportRows.length
+                    ? '<button type="button" class="btn btn-default btn-xs capital-tracker-export-multibuy" data-export-key="' + escapeHtml(key) + '"><i class="fas fa-download"></i> Export Multi-Buy</button>'
+                    : '';
+
+                return '<div class="capital-tracker-compare-section">'
+                    + '<div class="capital-tracker-compare-section-header">'
+                    + '<div class="capital-tracker-compare-section-title">' + escapeHtml(title) + '</div>'
+                    + exportButton
+                    + '</div>'
+                    + '<div class="table-responsive">'
+                    + '<table class="table table-sm table-hover capital-tracker-compare-table" data-section-key="' + escapeHtml(key) + '">'
+                    + '<thead><tr><th></th><th>Item</th><th class="text-right">Doctrine</th><th class="text-right">Current</th><th class="text-right">Delta</th></tr></thead>'
+                    + '<tbody>' + renderCompareRows(rows) + '</tbody>'
+                    + '</table>'
+                    + '</div>'
+                    + '</div>';
+            }
+
+            function renderCorrectSection(rows) {
+                rows = rows || [];
+
+                if (!rows.length) {
+                    return '';
+                }
+
+                return '<div class="capital-tracker-compare-section">'
+                    + '<div class="capital-tracker-compare-section-header">'
+                    + '<div class="capital-tracker-compare-section-title">Correctly fit items</div>'
+                    + '</div>'
+                    + '<div class="table-responsive">'
+                    + '<table class="table table-sm table-hover capital-tracker-compare-table" data-section-key="correct">'
+                    + '<thead><tr><th></th><th>Item</th><th>Doctrine Location</th><th>Current Location</th><th class="text-right">Qty</th></tr></thead>'
+                    + '<tbody>' + renderMatchedRows(rows) + '</tbody>'
+                    + '</table>'
+                    + '</div>'
+                    + '</div>';
+            }
+
+            function renderLocationSection(title, rows, key) {
+                rows = rows || [];
+
+                if (!rows.length) {
+                    return '';
+                }
+
+                return '<div class="capital-tracker-compare-section">'
+                    + '<div class="capital-tracker-compare-section-header">'
+                    + '<div class="capital-tracker-compare-section-title">' + escapeHtml(title) + '</div>'
+                    + '</div>'
+                    + '<div class="table-responsive">'
+                    + '<table class="table table-sm table-hover capital-tracker-compare-table" data-section-key="' + escapeHtml(key) + '">'
+                    + '<thead><tr><th></th><th>Item</th><th>Doctrine Location</th><th>Current Location</th><th class="text-right">Qty</th></tr></thead>'
+                    + '<tbody>' + renderMatchedRows(rows) + '</tbody>'
+                    + '</table>'
+                    + '</div>'
+                    + '</div>';
+            }
+
+            function renderFitColumn(title, fit) {
+                var body;
+
+                if (typeof window.marketSeedingFitPanel === 'function' && fit) {
+                    body = window.marketSeedingFitPanel(fit, {});
+                } else {
+                    body = '<div class="text-center text-muted">The fitting viewer could not be loaded.</div>';
+                }
+
+                return '<div class="capital-tracker-compare-fit-column">'
+                    + '<div class="capital-tracker-compare-fit-title">' + escapeHtml(title) + '</div>'
+                    + body
+                    + '</div>';
+            }
+
+            function combineMismatchRows(diff) {
+                return (diff.short || []).concat(diff.over || []);
+            }
+
+            function doctrineOptions(compare) {
+                var options = compare.doctrine_options || [];
+
+                if (options.length) {
+                    return options;
+                }
+
+                return [{
+                    doctrine_id: compare.doctrine_id || null,
+                    doctrine_name: compare.doctrine_name || 'Doctrine',
+                    percent: compare.percent || 0,
+                    doctrine_fit: compare.doctrine_fit || null,
+                    diff: compare.diff || {}
+                }];
+            }
+
+            function selectedDoctrine(compare) {
+                var options = doctrineOptions(compare);
+                var selectedId = String(compare.selected_doctrine_id || (options[0] ? options[0].doctrine_id : ''));
+
+                return options.find(function (option) {
+                    return String(option.doctrine_id || '') === selectedId;
+                }) || options[0] || {};
+            }
+
+            function renderDoctrineSelector(compare, selected) {
+                var options = doctrineOptions(compare);
+
+                if (options.length <= 1) {
+                    return '';
+                }
+
+                return '<div class="form-group mb-3">'
+                    + '<label for="capital-tracker-doctrine-select">Doctrine</label>'
+                    + '<select id="capital-tracker-doctrine-select" class="form-control capital-tracker-doctrine-select">'
+                    + options.map(function (option) {
+                        var selectedAttr = String(option.doctrine_id || '') === String(selected.doctrine_id || '') ? ' selected' : '';
+
+                        return '<option value="' + escapeHtml(option.doctrine_id || '') + '"' + selectedAttr + '>'
+                            + escapeHtml(option.doctrine_name || option.name || 'Doctrine')
+                            + ' - ' + escapeHtml(option.percent || 0) + '%'
+                            + '</option>';
+                    }).join('')
+                    + '</select>'
+                    + '</div>';
+            }
+
+            function initializeCompareTables() {
+                if (!$.fn.DataTable) {
+                    return;
+                }
+
+                $('.capital-tracker-compare-table').each(function () {
+                    var $table = $(this);
+                    var sectionKey = $table.data('section-key');
+
+                    if ($.fn.DataTable.isDataTable($table)) {
+                        $table.DataTable().columns.adjust();
+                        return;
+                    }
+
+                    $table.DataTable({
+                        paging: true,
+                        pageLength: 10,
+                        lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+                        autoWidth: false,
+                        searching: true,
+                        ordering: true,
+                        order: [[1, 'asc']],
+                        columnDefs: [
+                            { orderable: false, searchable: false, targets: [0] },
+                            { className: 'text-right', targets: (sectionKey === 'correct' || sectionKey === 'misplaced') ? [4] : [2, 3, 4] }
+                        ],
+                        language: {
+                            zeroRecords: 'No items match this search.'
+                        }
+                    });
+                });
+            }
+
+            function renderCompareModal(compare) {
+                var selected = selectedDoctrine(compare);
+                var diff = selected.diff || {};
+                var mismatchRows = combineMismatchRows(diff);
+                var html = '<div class="mb-3">'
+                    + '<div><strong>' + escapeHtml(compare.ship_name || compare.ship_type_name || 'Ship') + '</strong></div>'
+                    + '<div class="text-muted">Compared with ' + escapeHtml(selected.doctrine_name || selected.name || compare.doctrine_name || 'Doctrine') + ' - ' + escapeHtml(selected.percent || 0) + '% match</div>'
+                    + '</div>';
+
+                html += renderDoctrineSelector(compare, selected);
+
+                html += '<div class="capital-tracker-compare-fit-grid">'
+                    + renderFitColumn('Doctrine Fit', selected.doctrine_fit || compare.doctrine_fit)
+                    + renderFitColumn('Current Fit', compare.current_fit)
+                    + '</div>';
+
+                html += renderCorrectSection(diff.correct);
+                html += renderLocationSection('Modules in wrong location', diff.misplaced, 'misplaced');
+                html += renderCompareSection('Missing items', diff.missing, 'missing', true);
+                html += renderCompareSection('Mismatched items', mismatchRows, 'mismatched', true);
+                html += renderCompareSection('Extra items', diff.extra, 'extra', false);
+
+                if (html.indexOf('<table') === -1) {
+                    html += '<div class="text-success">Current fit matches this doctrine exactly.</div>';
+                }
+
+                return html;
+            }
+
+            function downloadText(filename, text) {
+                var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+                var url = URL.createObjectURL(blob);
+                var link = document.createElement('a');
+
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+
             var readinessTable = initializeCapitalTrackerTable('#capital-tracker-readiness-table', {
                 order: [[0, 'asc'], [1, 'asc']],
                 stateSaveParams: function (settings, data) {
@@ -413,14 +854,14 @@
                 order: [[0, 'asc'], [1, 'asc'], [2, 'asc'], [3, 'asc']],
                 pageLength: 50,
                 columnDefs: [
-                    { orderable: false, searchable: false, targets: [7] }
+                    { orderable: false, searchable: false, targets: [8] }
                 ],
                 stateSaveParams: function (settings, data) {
-                    data.capitalTrackerSchema = 3;
+                    data.capitalTrackerSchema = 4;
                     data.capitalTrackerTable = 'hulls';
                 },
                 stateLoadParams: function (settings, data) {
-                    return data.capitalTrackerSchema === 3 && data.capitalTrackerTable === 'hulls';
+                    return data.capitalTrackerSchema === 4 && data.capitalTrackerTable === 'hulls';
                 }
             });
 
@@ -463,6 +904,43 @@
                 }
 
                 $('#capital-tracker-fit-modal').modal('show');
+            });
+
+            $(document).on('click', '.capital-tracker-compare-fit', function () {
+                var compare = dataJson($(this), 'compare', {}) || {};
+                var options = doctrineOptions(compare);
+
+                compare.selected_doctrine_id = options[0] ? options[0].doctrine_id : null;
+
+                $('#capital-tracker-compare-modal').data('compare', compare);
+                $('#capital-tracker-compare-modal-title').text((compare.ship_type_name || 'Ship') + ' Doctrine Comparison');
+                $('.capital-tracker-compare-body').html(renderCompareModal(compare));
+                $('#capital-tracker-compare-modal').one('shown.bs.modal', initializeCompareTables).modal('show');
+            });
+
+            $(document).on('change', '.capital-tracker-doctrine-select', function () {
+                var compare = $('#capital-tracker-compare-modal').data('compare') || {};
+
+                compare.selected_doctrine_id = $(this).val();
+                $('#capital-tracker-compare-modal').data('compare', compare);
+                $('.capital-tracker-compare-body').html(renderCompareModal(compare));
+                initializeCompareTables();
+            });
+
+            $(document).on('click', '.capital-tracker-export-multibuy', function () {
+                var compare = $('#capital-tracker-compare-modal').data('compare') || {};
+                var selected = selectedDoctrine(compare);
+                var diff = selected.diff || {};
+                var key = $(this).data('export-key');
+                var rows = key === 'mismatched' ? combineMismatchRows(diff) : (diff[key] || []);
+                var text = multiBuyText(rows);
+                var safeDoctrineName = String(selected.doctrine_name || selected.name || compare.doctrine_name || 'doctrine').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'doctrine';
+
+                if (!text) {
+                    return;
+                }
+
+                downloadText(safeDoctrineName + '-' + key + '-multibuy.txt', text + "\n");
             });
         });
     </script>
