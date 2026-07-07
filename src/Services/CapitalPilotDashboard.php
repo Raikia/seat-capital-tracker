@@ -10,6 +10,8 @@ use Seat\Eveapi\Models\Character\CharacterInfo;
 use Seat\Eveapi\Models\Character\CharacterSkill;
 use Seat\Eveapi\Models\Location\CharacterLocation;
 use Seat\Eveapi\Models\Location\CharacterShip;
+use Seat\Eveapi\Models\Sde\SolarSystem;
+use Seat\Eveapi\Models\Sde\StaStation;
 
 class CapitalPilotDashboard
 {
@@ -313,6 +315,7 @@ class CapitalPilotDashboard
             'group_id' => optional(optional($asset->type)->group)->groupID,
             'group_name' => optional(optional($asset->type)->group)->groupName,
             'location' => $this->formatAssetLocation($asset),
+            'location_system' => $this->formatAssetLocationSystem($asset),
             'location_flag' => $asset->location_flag,
             'name' => $asset->name,
             'source' => 'asset',
@@ -329,6 +332,7 @@ class CapitalPilotDashboard
             'group_id' => optional(optional($ship->type)->group)->groupID,
             'group_name' => optional(optional($ship->type)->group)->groupName,
             'location' => $currentLocation ?: 'Current location unknown',
+            'location_system' => $this->formatCharacterLocationSystem($ship->character_id),
             'location_flag' => 'Current Ship',
             'name' => $ship->ship_name,
             'source' => 'current_ship',
@@ -461,6 +465,26 @@ class CapitalPilotDashboard
         return 'Location #' . $asset->location_id;
     }
 
+    private function formatAssetLocationSystem(CharacterAsset $asset): ?string
+    {
+        if (filled(optional($asset->structure)->solar_system_id)) {
+            return $this->solarSystemName((int) $asset->structure->solar_system_id);
+        }
+
+        $station = StaStation::query()->find($asset->location_id);
+        $stationSystemId = $station ? $station->getRawOriginal('solarSystemID') : null;
+
+        if (filled($stationSystemId)) {
+            return $this->solarSystemName((int) $stationSystemId);
+        }
+
+        if ($asset->location_type === 'solar_system') {
+            return $this->solarSystemName((int) $asset->location_id) ?: optional($asset->solar_system)->name;
+        }
+
+        return filled($asset->map_name) && $asset->map_name !== 'Unknown' ? $asset->map_name : null;
+    }
+
     private function formatCharacterLocation(?CharacterLocation $location): ?string
     {
         if (!$location) {
@@ -480,5 +504,27 @@ class CapitalPilotDashboard
         }
 
         return null;
+    }
+
+    private function formatCharacterLocationSystem(int $characterId): ?string
+    {
+        $location = CharacterLocation::query()
+            ->where('character_id', $characterId)
+            ->first(['character_id', 'solar_system_id']);
+
+        if (!$location || !$location->solar_system_id) {
+            return null;
+        }
+
+        return $this->solarSystemName((int) $location->solar_system_id);
+    }
+
+    private function solarSystemName(int $systemId): ?string
+    {
+        if ($systemId <= 0) {
+            return null;
+        }
+
+        return optional(SolarSystem::query()->find($systemId))->name;
     }
 }

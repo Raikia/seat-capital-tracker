@@ -64,6 +64,14 @@
             margin-bottom: .5rem;
         }
 
+        .capital-tracker-fit-status-ok {
+            color: #22d3ee;
+        }
+
+        .capital-tracker-fit-status-bad {
+            color: #dc3545;
+        }
+
         .capital-tracker-compare-body .table {
             margin-bottom: 1.25rem;
         }
@@ -178,9 +186,23 @@
                 </div>
             </div>
 
+            <?php
+                $hullShipGroups = collect($hulls)
+                    ->pluck('group_name')
+                    ->filter()
+                    ->unique()
+                    ->sort()
+                    ->values();
+                $hullSystems = collect($hulls)
+                    ->pluck('location_system')
+                    ->filter()
+                    ->unique()
+                    ->sort()
+                    ->values();
+            ?>
             <form id="capital-tracker-filters" method="GET" action="{{ route('capital-tracker.index') }}" class="form-row align-items-end">
-                <div class="form-group col-md-3">
-                    <label for="class">Class</label>
+                <div class="form-group col-lg-2 col-md-4">
+                    <label for="class">Readiness</label>
                     <select name="class" id="class" class="form-control">
                         <option value="">Any</option>
                         <option value="capital" {{ $class === 'capital' ? 'selected' : '' }}>Capital</option>
@@ -189,7 +211,25 @@
                         @endif
                     </select>
                 </div>
-                <div class="form-group col-md-3">
+                <div class="form-group col-lg-2 col-md-4">
+                    <label for="ship_group">Ship Class</label>
+                    <select name="ship_group" id="ship_group" class="form-control">
+                        <option value="">Any</option>
+                        @foreach($hullShipGroups as $hullShipGroup)
+                            <option value="{{ $hullShipGroup }}" {{ request('ship_group') === $hullShipGroup ? 'selected' : '' }}>{{ $hullShipGroup }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-group col-lg-2 col-md-4">
+                    <label for="location_system">System</label>
+                    <select name="location_system" id="location_system" class="form-control">
+                        <option value="">Any</option>
+                        @foreach($hullSystems as $hullSystem)
+                            <option value="{{ $hullSystem }}" {{ request('location_system') === $hullSystem ? 'selected' : '' }}>{{ $hullSystem }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-group col-lg-2 col-md-4">
                     <label for="ownership">Hull</label>
                     <select name="ownership" id="ownership" class="form-control">
                         <option value="">Any</option>
@@ -197,11 +237,149 @@
                         <option value="missing" {{ $ownership === 'missing' ? 'selected' : '' }}>No capital asset</option>
                     </select>
                 </div>
-                <div class="form-group col-md-6">
+                <div class="form-group col-lg-4 col-md-8">
                     <label for="search">Search</label>
-                    <input type="text" name="search" id="search" value="{{ $search }}" class="form-control" placeholder="Character, corporation, alliance, ship family">
+                    <input type="text" name="search" id="search" value="{{ $search }}" class="form-control" placeholder="Character, corporation, alliance, ship, system">
                 </div>
             </form>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Capital Hulls</h5>
+        </div>
+        <div class="card-body table-responsive p-0 capital-tracker-table-shell">
+            <table id="capital-tracker-hulls-table" class="table table-sm table-hover mb-0 capital-tracker-data-table">
+                <thead>
+                    <tr>
+                        <th>Main Character</th>
+                        <th>Character</th>
+                        <th>Ship Class</th>
+                        <th>Ship Type</th>
+                        <th>Ship Name</th>
+                        <th>Location</th>
+                        <th>Source</th>
+                        <th>Fitting</th>
+                        <th class="text-right">View Fit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($hulls as $hull)
+                        <tr
+                            data-table-kind="hulls"
+                            data-ship-class="{{ $hull['ship_class'] }}"
+                            data-ship-group="{{ $hull['group_name'] }}"
+                            data-location-system="{{ $hull['location_system'] ?? '' }}"
+                            data-owned="1">
+                            <td class="text-nowrap">
+                                @if($hull['main_character_id'])
+                                    <a href="{{ route('seatcore::character.view.sheet', ['character' => $hull['main_character_id']]) }}">
+                                        {{ $hull['main_character_name'] ?: $hull['main_character_id'] }}
+                                    </a>
+                                @else
+                                    {{ $hull['main_character_name'] ?: '-' }}
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                <a href="{{ route('seatcore::character.view.sheet', ['character' => $hull['character_id']]) }}">
+                                    <strong>{{ $hull['character_name'] ?: $hull['character_id'] }}</strong>
+                                </a>
+                            </td>
+                            <td class="text-nowrap">
+                                {{ $hull['group_name'] ?: '-' }}
+                                @if(!empty($hull['dread_weapon_profile']))
+                                    <?php
+                                        $dreadProfile = $hull['dread_weapon_profile'];
+                                        $dreadTooltip = collect($dreadProfile['weapons'] ?? [])
+                                            ->map(fn ($weapon) => e($weapon))
+                                            ->implode('<br>');
+                                    ?>
+                                    <span
+                                        class="badge {{ $dreadProfile['badge'] }} ml-1"
+                                        data-toggle="tooltip"
+                                        data-html="true"
+                                        title="{!! $dreadTooltip ?: 'No dread weapons identified.' !!}">
+                                        {{ $dreadProfile['label'] }}
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                <strong>{{ $hull['type_name'] }}</strong>
+                                @if(($hull['source'] ?? null) === 'current_ship')
+                                    <span class="badge badge-primary ml-1">Current</span>
+                                @endif
+                            </td>
+                            <td>{{ $hull['name'] ?: '-' }}</td>
+                            <td>
+                                {{ $hull['location'] ?: 'Unknown' }}
+                                @if(!empty($hull['location_system']))
+                                    <div class="small text-muted">{{ $hull['location_system'] }}</div>
+                                @elseif($hull['location_flag'])
+                                    <div class="small text-muted">{{ $hull['location_flag'] }}</div>
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                @if(($hull['source'] ?? null) === 'current_ship')
+                                    Current Ship
+                                @else
+                                    Asset
+                                @endif
+                            </td>
+                            <td class="text-nowrap">
+                                <?php $match = $hull['doctrine_match'] ?? ['has_doctrine' => false, 'matched' => false, 'name' => 'Not Doctrine', 'percent' => 0]; ?>
+                                @if($match['matched'])
+                                    <span class="badge badge-success">{{ $match['name'] }} - {{ $match['percent'] }}%</span>
+                                @else
+                                    <span class="badge badge-secondary">Not Doctrine - {{ $match['percent'] }}%</span>
+                                @endif
+                            </td>
+                            <td class="text-right text-nowrap">
+                                <?php
+                                    $fitPayload = [
+                                        'ship_type_id' => $hull['type_id'],
+                                        'ship_type_name' => $hull['type_name'],
+                                        'fitting_name' => $hull['name'] ?: $hull['type_name'],
+                                        'items' => $hull['fit_items'] ?? [],
+                                    ];
+                                    $comparePayload = [
+                                        'ship_type_name' => $hull['type_name'],
+                                        'ship_name' => $hull['name'] ?: $hull['type_name'],
+                                        'doctrine_name' => $match['doctrine_name'] ?? $match['name'] ?? 'Doctrine',
+                                        'percent' => $match['percent'] ?? 0,
+                                        'doctrine_fit' => $match['doctrine_fit'] ?? null,
+                                        'doctrine_options' => $match['doctrine_options'] ?? [],
+                                        'current_fit' => $fitPayload,
+                                        'diff' => $match['diff'] ?? [],
+                                    ];
+                                ?>
+                                @if($match['has_doctrine'] ?? false)
+                                    <button
+                                        type="button"
+                                        class="btn btn-default btn-xs capital-tracker-compare-fit"
+                                        data-compare='{!! e(json_encode($comparePayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
+                                        title="Compare to doctrine">
+                                        <i class="fas fa-list-ul"></i>
+                                    </button>
+                                @endif
+                                <button
+                                    type="button"
+                                    class="btn btn-default btn-xs capital-tracker-view-fit"
+                                    data-fit='{!! e(json_encode($fitPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
+                                    title="View current fit">
+                                    <i class="fas fa-crosshairs"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-5">
+                                No capital hulls found for the current filters.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
 
@@ -285,137 +463,6 @@
                         <tr>
                             <td colspan="{{ count($shipGroups) + 3 }}" class="text-center text-muted py-5">
                                 No tracked members found. Add corporations or alliances in settings, and make sure SeAT has refreshed member skills and assets.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="card-header">
-            <h5 class="mb-0">Capital Hulls</h5>
-        </div>
-        <div class="card-body table-responsive p-0 capital-tracker-table-shell">
-            <table id="capital-tracker-hulls-table" class="table table-sm table-hover mb-0 capital-tracker-data-table">
-                <thead>
-                    <tr>
-                        <th>Main Character</th>
-                        <th>Character</th>
-                        <th>Ship Class</th>
-                        <th>Ship Type</th>
-                        <th>Ship Name</th>
-                        <th>Location</th>
-                        <th>Source</th>
-                        <th>Fitting</th>
-                        <th class="text-right">View Fit</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($hulls as $hull)
-                        <tr data-table-kind="hulls" data-ship-class="{{ $hull['ship_class'] }}" data-owned="1">
-                            <td class="text-nowrap">
-                                @if($hull['main_character_id'])
-                                    <a href="{{ route('seatcore::character.view.sheet', ['character' => $hull['main_character_id']]) }}">
-                                        {{ $hull['main_character_name'] ?: $hull['main_character_id'] }}
-                                    </a>
-                                @else
-                                    {{ $hull['main_character_name'] ?: '-' }}
-                                @endif
-                            </td>
-                            <td class="text-nowrap">
-                                <a href="{{ route('seatcore::character.view.sheet', ['character' => $hull['character_id']]) }}">
-                                    <strong>{{ $hull['character_name'] ?: $hull['character_id'] }}</strong>
-                                </a>
-                            </td>
-                            <td class="text-nowrap">
-                                {{ $hull['group_name'] ?: '-' }}
-                                @if(!empty($hull['dread_weapon_profile']))
-                                    <?php
-                                        $dreadProfile = $hull['dread_weapon_profile'];
-                                        $dreadTooltip = collect($dreadProfile['weapons'] ?? [])
-                                            ->map(fn ($weapon) => e($weapon))
-                                            ->implode('<br>');
-                                    ?>
-                                    <span
-                                        class="badge {{ $dreadProfile['badge'] }} ml-1"
-                                        data-toggle="tooltip"
-                                        data-html="true"
-                                        title="{!! $dreadTooltip ?: 'No dread weapons identified.' !!}">
-                                        {{ $dreadProfile['label'] }}
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="text-nowrap">
-                                <strong>{{ $hull['type_name'] }}</strong>
-                                @if(($hull['source'] ?? null) === 'current_ship')
-                                    <span class="badge badge-primary ml-1">Current</span>
-                                @endif
-                            </td>
-                            <td>{{ $hull['name'] ?: '-' }}</td>
-                            <td>
-                                {{ $hull['location'] ?: 'Unknown' }}
-                                @if($hull['location_flag'])
-                                    <div class="small text-muted">{{ $hull['location_flag'] }}</div>
-                                @endif
-                            </td>
-                            <td class="text-nowrap">
-                                @if(($hull['source'] ?? null) === 'current_ship')
-                                    Current Ship
-                                @else
-                                    Asset
-                                @endif
-                            </td>
-                            <td class="text-nowrap">
-                                <?php $match = $hull['doctrine_match'] ?? ['has_doctrine' => false, 'matched' => false, 'name' => 'Not Doctrine', 'percent' => 0]; ?>
-                                @if($match['matched'])
-                                    <span class="badge badge-success">{{ $match['name'] }} - {{ $match['percent'] }}%</span>
-                                @else
-                                    <span class="badge badge-secondary">Not Doctrine - {{ $match['percent'] }}%</span>
-                                @endif
-                            </td>
-                            <td class="text-right text-nowrap">
-                                <?php
-                                    $fitPayload = [
-                                        'ship_type_id' => $hull['type_id'],
-                                        'ship_type_name' => $hull['type_name'],
-                                        'fitting_name' => $hull['name'] ?: $hull['type_name'],
-                                        'items' => $hull['fit_items'] ?? [],
-                                    ];
-                                    $comparePayload = [
-                                        'ship_type_name' => $hull['type_name'],
-                                        'ship_name' => $hull['name'] ?: $hull['type_name'],
-                                        'doctrine_name' => $match['doctrine_name'] ?? $match['name'] ?? 'Doctrine',
-                                        'percent' => $match['percent'] ?? 0,
-                                        'doctrine_fit' => $match['doctrine_fit'] ?? null,
-                                        'doctrine_options' => $match['doctrine_options'] ?? [],
-                                        'current_fit' => $fitPayload,
-                                        'diff' => $match['diff'] ?? [],
-                                    ];
-                                ?>
-                                @if($match['has_doctrine'] ?? false)
-                                    <button
-                                        type="button"
-                                        class="btn btn-default btn-xs capital-tracker-compare-fit"
-                                        data-compare='{!! e(json_encode($comparePayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
-                                        title="Compare to doctrine">
-                                        <i class="fas fa-list-ul"></i>
-                                    </button>
-                                @endif
-                                <button
-                                    type="button"
-                                    class="btn btn-default btn-xs capital-tracker-view-fit"
-                                    data-fit='{!! e(json_encode($fitPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
-                                    title="View current fit">
-                                    <i class="fas fa-crosshairs"></i>
-                                </button>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="9" class="text-center text-muted py-5">
-                                No capital hulls found for the current filters.
                             </td>
                         </tr>
                     @endforelse
@@ -511,6 +558,22 @@
                     : String($row.data('owned')) !== '1';
             }
 
+            function shipGroupFilterMatches($row, shipGroupFilter) {
+                if (!shipGroupFilter || $row.data('table-kind') !== 'hulls') {
+                    return true;
+                }
+
+                return String($row.data('ship-group') || '') === shipGroupFilter;
+            }
+
+            function locationSystemFilterMatches($row, locationSystemFilter) {
+                if (!locationSystemFilter || $row.data('table-kind') !== 'hulls') {
+                    return true;
+                }
+
+                return String($row.data('location-system') || '') === locationSystemFilter;
+            }
+
             if (!$.fn.DataTable) {
                 return;
             }
@@ -523,7 +586,9 @@
                 var $row = $(settings.aoData[dataIndex].nTr);
 
                 return classFilterMatches($row, $('#class').val())
-                    && ownershipFilterMatches($row, $('#ownership').val());
+                    && ownershipFilterMatches($row, $('#ownership').val())
+                    && shipGroupFilterMatches($row, $('#ship_group').val())
+                    && locationSystemFilterMatches($row, $('#location_system').val());
             });
 
             function applyCapitalTrackerFilters() {
@@ -698,11 +763,213 @@
                     + '</div>';
             }
 
-            function renderFitColumn(title, fit) {
+            function formatWhole(value) {
+                value = parseInt(value || 0, 10);
+
+                return value.toLocaleString();
+            }
+
+            function fitTypeIconUrl(typeId, size) {
+                if (typeof window.marketSeedingTypeIconUrl === 'function') {
+                    return window.marketSeedingTypeIconUrl(typeId, size || 32);
+                }
+
+                typeId = parseInt(typeId || 0, 10);
+
+                return typeId > 0 ? 'https://images.evetech.net/types/' + typeId + '/icon?size=' + (size || 32) : '';
+            }
+
+            function fitTypeRenderUrl(typeId, size) {
+                if (typeof window.marketSeedingTypeRenderUrl === 'function') {
+                    return window.marketSeedingTypeRenderUrl(typeId, size || 64);
+                }
+
+                typeId = parseInt(typeId || 0, 10);
+
+                return typeId > 0 ? 'https://images.evetech.net/types/' + typeId + '/render?size=' + (size || 64) : '';
+            }
+
+            function canonicalFitSlotGroup(slotGroup) {
+                slotGroup = slotGroup || 'Other';
+
+                if (['Drone Bay', 'Fighter Bay', 'Fighter Tubes'].indexOf(slotGroup) !== -1) {
+                    return 'Fighter/Drone Bay';
+                }
+
+                return slotGroup;
+            }
+
+            function fitItemKey(item) {
+                return String(item.type_id || 0) + ':' + canonicalFitSlotGroup(item.slot_group || 'Other');
+            }
+
+            function fitQuantityMap(items) {
+                var map = {};
+
+                $.each(items || [], function (index, item) {
+                    var key = fitItemKey(item);
+                    var quantity = parseInt(item.quantity || 0, 10);
+
+                    if (isNaN(quantity) || quantity < 1) {
+                        quantity = 1;
+                    }
+
+                    map[key] = (map[key] || 0) + quantity;
+                });
+
+                return map;
+            }
+
+            function groupFitItems(items) {
+                var groups = {};
+
+                $.each(items || [], function (index, item) {
+                    var group = item.slot_group || 'Other';
+                    groups[group] = groups[group] || [];
+                    groups[group].push(item);
+                });
+
+                return groups;
+            }
+
+            function combineFitItems(items) {
+                var combined = {};
+                var ordered = [];
+
+                $.each(items || [], function (index, item) {
+                    var key = String(item.type_id || 0) + ':' + String(item.type_name || '') + ':' + String(item.slot_group || 'Other');
+                    var quantity = parseInt(item.quantity || 0, 10);
+
+                    if (isNaN(quantity) || quantity < 1) {
+                        quantity = 1;
+                    }
+
+                    if (!combined[key]) {
+                        combined[key] = $.extend({}, item, {
+                            quantity: 0
+                        });
+                        ordered.push(combined[key]);
+                    }
+
+                    combined[key].quantity += quantity;
+                });
+
+                return ordered;
+            }
+
+            function fitStatusIcon(isOk, title) {
+                return '<span class="' + (isOk ? 'capital-tracker-fit-status-ok' : 'capital-tracker-fit-status-bad') + '" title="' + escapeHtml(title) + '">'
+                    + '<i class="fas ' + (isOk ? 'fa-check' : 'fa-times') + '"></i>'
+                    + '</span>';
+            }
+
+            function renderComparisonFitPanel(fit, comparisonMap, positiveTitle, negativeTitle) {
+                fit = fit || {};
+
+                var groups = groupFitItems(fit.items || []);
+                var order = [
+                    'High Slots',
+                    'Medium Slots',
+                    'Low Slots',
+                    'Rigs',
+                    'Service Slots',
+                    'Subsystem Slots',
+                    'Drone Bay',
+                    'Fighter Bay',
+                    'Fighter Tubes',
+                    'Cargo',
+                    'Fleet Hangar',
+                    'Ammo Hold',
+                    'Fuel Bay',
+                    'Ship Maintenance Bay',
+                    'Corporation Hangar',
+                    'Infrastructure Hangar',
+                    'Other'
+                ];
+                var labels = {
+                    'High Slots': 'High power',
+                    'Medium Slots': 'Medium power',
+                    'Low Slots': 'Low power',
+                    'Rigs': 'Rig Slot',
+                    'Service Slots': 'Service Slot',
+                    'Subsystem Slots': 'Subsystem Slot',
+                    'Drone Bay': 'Drones',
+                    'Fighter Bay': 'Fighter Bay',
+                    'Fighter Tubes': 'Fighter Tubes',
+                    'Cargo': 'Charges',
+                    'Fleet Hangar': 'Fleet Hangar',
+                    'Ammo Hold': 'Ammo Hold',
+                    'Fuel Bay': 'Fuel Bay',
+                    'Ship Maintenance Bay': 'Ship Maintenance Bay',
+                    'Corporation Hangar': 'Corporation Hangar',
+                    'Infrastructure Hangar': 'Infrastructure Hangar',
+                    'Other': 'Other'
+                };
+                var slotGroups = '';
+
+                $.each(order, function (index, groupName) {
+                    var items = groups[groupName] || [];
+
+                    if (!items.length) {
+                        return;
+                    }
+
+                    slotGroups += '<div class="market-seeding-fit-slot-group">'
+                        + '<div class="market-seeding-fit-slot-group-title">' + escapeHtml(labels[groupName] || groupName) + '</div>'
+                        + $.map(combineFitItems(items), function (item) {
+                            var iconUrl = fitTypeIconUrl(item.type_id, 32);
+                            var icon = iconUrl
+                                ? '<img src="' + escapeHtml(iconUrl) + '" alt="" class="market-seeding-fit-item-icon">'
+                                : '';
+                            var quantity = parseInt(item.quantity || 0, 10);
+                            var matchingQuantity = comparisonMap[fitItemKey(item)] || 0;
+                            var isOk = matchingQuantity >= quantity;
+
+                            return '<div class="market-seeding-fit-slot-row">'
+                                + icon
+                                + '<span class="market-seeding-fit-slot-name">'
+                                    + '<span class="text-muted">' + formatWhole(quantity) + 'x</span> ' + escapeHtml(item.type_name || 'Unknown Item')
+                                + '</span>'
+                                + '<span class="market-seeding-fit-row-status">' + fitStatusIcon(isOk, isOk ? positiveTitle : negativeTitle) + '</span>'
+                                + '</div>';
+                        }).join('')
+                        + '</div>';
+                });
+
+                if (!slotGroups) {
+                    slotGroups = '<div class="text-muted">No fitting items found.</div>';
+                }
+
+                var shipIconUrl = fitTypeRenderUrl(fit.ship_type_id, 64) || fitTypeIconUrl(fit.ship_type_id, 64);
+                var shipIcon = shipIconUrl
+                    ? '<img src="' + escapeHtml(shipIconUrl) + '" alt="" class="market-seeding-fit-ship-icon">'
+                    : '';
+
+                return '<div class="market-seeding-fit-panel">'
+                    + '<div class="market-seeding-fit-window-bar">'
+                        + '<i class="fas fa-paper-plane"></i>'
+                        + '<span>Ship Fitting: ' + escapeHtml(fit.ship_type_name || 'Unknown Ship') + '</span>'
+                    + '</div>'
+                    + '<div class="market-seeding-fit-header">'
+                        + shipIcon
+                        + '<div class="market-seeding-fit-ship">'
+                            + '<div class="market-seeding-fit-name-label">Fitting Name</div>'
+                            + '<div class="market-seeding-fit-name-box">'
+                                + '<span>' + escapeHtml(fit.fitting_name || 'Unnamed Fit') + '</span>'
+                                + '<span class="market-seeding-fit-name-actions"></span>'
+                            + '</div>'
+                        + '</div>'
+                    + '</div>'
+                    + '<div class="market-seeding-fit-tabs"><span class="market-seeding-fit-tab-active">Fittings</span></div>'
+                    + '<div class="market-seeding-fit-slots">' + slotGroups + '</div>'
+                    + '</div>';
+            }
+
+            function renderFitColumn(title, fit, comparisonMap, positiveTitle, negativeTitle) {
                 var body;
 
-                if (typeof window.marketSeedingFitPanel === 'function' && fit) {
-                    body = window.marketSeedingFitPanel(fit, {});
+                if (fit) {
+                    body = renderComparisonFitPanel(fit, comparisonMap || {}, positiveTitle, negativeTitle);
                 } else {
                     body = '<div class="text-center text-muted">The fitting viewer could not be loaded.</div>';
                 }
@@ -801,6 +1068,10 @@
                 var selected = selectedDoctrine(compare);
                 var diff = selected.diff || {};
                 var mismatchRows = combineMismatchRows(diff);
+                var doctrineFit = selected.doctrine_fit || compare.doctrine_fit || {};
+                var currentFit = compare.current_fit || {};
+                var doctrineQuantityMap = fitQuantityMap(doctrineFit.items || []);
+                var currentQuantityMap = fitQuantityMap(currentFit.items || []);
                 var html = '<div class="mb-3">'
                     + '<div><strong>' + escapeHtml(compare.ship_name || compare.ship_type_name || 'Ship') + '</strong></div>'
                     + '<div class="text-muted">Compared with ' + escapeHtml(selected.doctrine_name || selected.name || compare.doctrine_name || 'Doctrine') + ' - ' + escapeHtml(selected.percent || 0) + '% match</div>'
@@ -809,8 +1080,8 @@
                 html += renderDoctrineSelector(compare, selected);
 
                 html += '<div class="capital-tracker-compare-fit-grid">'
-                    + renderFitColumn('Doctrine Fit', selected.doctrine_fit || compare.doctrine_fit)
-                    + renderFitColumn('Current Fit', compare.current_fit)
+                    + renderFitColumn('Doctrine Fit', doctrineFit, currentQuantityMap, 'Found on current fit', 'Missing from current fit')
+                    + renderFitColumn('Current Fit', currentFit, doctrineQuantityMap, 'Matches doctrine', 'Not part of this doctrine')
                     + '</div>';
 
                 html += renderCorrectSection(diff.correct);
@@ -876,7 +1147,7 @@
                 applyCapitalTrackerFilters();
             });
 
-            $('#class, #ownership').on('change', applyCapitalTrackerFilters);
+            $('#class, #ownership, #ship_group, #location_system').on('change', applyCapitalTrackerFilters);
             $('#search').on('input', applyCapitalTrackerFilters);
 
             $(document).on('click', '.capital-tracker-view-fit', function () {
