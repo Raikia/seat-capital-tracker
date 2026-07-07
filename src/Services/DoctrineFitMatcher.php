@@ -7,6 +7,8 @@ use Raikia\SeatCapitalTracker\Models\DoctrineFit;
 
 class DoctrineFitMatcher
 {
+    private array $doctrinesCache = [];
+
     private const MATCH_SLOT_GROUPS = [
         'High Slots',
         'Medium Slots',
@@ -91,10 +93,16 @@ class DoctrineFitMatcher
 
     private function doctrines(bool $includeSupercaps): Collection
     {
-        return DoctrineFit::query()
-            ->when(!$includeSupercaps, fn ($query) => $query->where('ship_class', '!=', 'supercapital'))
-            ->orderBy('name')
-            ->get();
+        $cacheKey = $includeSupercaps ? 'with-supercaps' : 'without-supercaps';
+
+        if (!array_key_exists($cacheKey, $this->doctrinesCache)) {
+            $this->doctrinesCache[$cacheKey] = DoctrineFit::query()
+                ->when(!$includeSupercaps, fn ($query) => $query->where('ship_class', '!=', 'supercapital'))
+                ->orderBy('name')
+                ->get();
+        }
+
+        return $this->doctrinesCache[$cacheKey];
     }
 
     private function normalizeItems(array $items, bool $matchableOnly = false): array

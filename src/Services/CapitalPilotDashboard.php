@@ -18,6 +18,9 @@ class CapitalPilotDashboard
     private CapitalShipCatalog $catalog;
     private DoctrineFitMatcher $doctrineMatcher;
     private EveAssetFlagMapper $flagMapper;
+    private array $rowsCache = [];
+    private array $solarSystemNameCache = [];
+    private array $stationSystemIdCache = [];
 
     public function __construct(CapitalShipCatalog $catalog, DoctrineFitMatcher $doctrineMatcher, EveAssetFlagMapper $flagMapper)
     {
@@ -126,10 +129,16 @@ class CapitalPilotDashboard
 
     private function buildRows(bool $includeSupercaps): Collection
     {
+        $cacheKey = $includeSupercaps ? 'with-supercaps' : 'without-supercaps';
+
+        if (array_key_exists($cacheKey, $this->rowsCache)) {
+            return $this->rowsCache[$cacheKey];
+        }
+
         $trackedEntities = TrackedEntity::query()->get();
 
         if ($trackedEntities->isEmpty()) {
-            return collect();
+            return $this->rowsCache[$cacheKey] = collect();
         }
 
         $characters = $this->trackedCharacters($trackedEntities);
@@ -138,7 +147,7 @@ class CapitalPilotDashboard
         $characterIds = $characters->pluck('character_id')->all();
 
         if ($characters->isEmpty() || $requirements->isEmpty()) {
-            return collect();
+            return $this->rowsCache[$cacheKey] = collect();
         }
 
         $skillsByCharacter = CharacterSkill::query()
@@ -183,7 +192,7 @@ class CapitalPilotDashboard
             ->get()
             ->keyBy('character_id');
 
-        return $characters->map(function (CharacterInfo $character) use ($requirements, $skillsByCharacter, $assetsByCharacter, $shipsByCharacter, $contentsByCharacterAndShip, $locations, $includeSupercaps) {
+        return $this->rowsCache[$cacheKey] = $characters->map(function (CharacterInfo $character) use ($requirements, $skillsByCharacter, $assetsByCharacter, $shipsByCharacter, $contentsByCharacterAndShip, $locations, $includeSupercaps) {
             $skills = $skillsByCharacter->get($character->character_id, collect());
             $eligibleShips = $requirements->filter(function (array $ship) use ($skills) {
                 return $ship['requirements']->every(function (array $requirement) use ($skills) {
@@ -197,10 +206,11 @@ class CapitalPilotDashboard
                 })
                 ->values();
             $currentLocation = $this->formatCharacterLocation($locations->get($character->character_id));
+            $currentLocationSystem = $this->formatCharacterLocationSystem($locations->get($character->character_id));
             $currentShip = $shipsByCharacter->get($character->character_id);
 
             if ($currentShip) {
-                $currentShipAsset = $this->formatCurrentShip($currentShip, $currentLocation, $contentsByCharacterAndShip->get($currentShip->character_id . ':' . $currentShip->ship_item_id, collect()));
+                $currentShipAsset = $this->formatCurrentShip($currentShip, $currentLocation, $currentLocationSystem, $contentsByCharacterAndShip->get($currentShip->character_id . ':' . $currentShip->ship_item_id, collect()));
                 $assets = $assets
                     ->reject(fn (array $asset) => $asset['item_id'] !== null && $asset['item_id'] === $currentShipAsset['item_id'])
                     ->prepend($currentShipAsset)
@@ -323,7 +333,7 @@ class CapitalPilotDashboard
         ];
     }
 
-    private function formatCurrentShip(CharacterShip $ship, ?string $currentLocation, Collection $contents): array
+    private function formatCurrentShip(CharacterShip $ship, ?string $currentLocation, ?string $currentLocationSystem, Collection $contents): array
     {
         return [
             'item_id' => $ship->ship_item_id,
@@ -332,7 +342,7 @@ class CapitalPilotDashboard
             'group_id' => optional(optional($ship->type)->group)->groupID,
             'group_name' => optional(optional($ship->type)->group)->groupName,
             'location' => $currentLocation ?: 'Current location unknown',
-            'location_system' => $this->formatCharacterLocationSystem($ship->character_id),
+            'location_system' => $currentLocationSystem,
             'location_flag' => 'Current Ship',
             'name' => $ship->ship_name,
             'source' => 'current_ship',
@@ -471,8 +481,7 @@ class CapitalPilotDashboard
             return $this->solarSystemName((int) $asset->structure->solar_system_id);
         }
 
-        $station = StaStation::query()->find($asset->location_id);
-        $stationSystemId = $station ? $station->getRawOriginal('solarSystemID') : null;
+        $stationSystemId = $this->stationSystemId((int) $asset->location_id);
 
         if (filled($stationSystemId)) {
             return $this->solarSystemName((int) $stationSystemId);
@@ -506,12 +515,8 @@ class CapitalPilotDashboard
         return null;
     }
 
-    private function formatCharacterLocationSystem(int $characterId): ?string
+    private function formatCharacterLocationSystem(?CharacterLocation $location): ?string
     {
-        $location = CharacterLocation::query()
-            ->where('character_id', $characterId)
-            ->first(['character_id', 'solar_system_id']);
-
         if (!$location || !$location->solar_system_id) {
             return null;
         }
@@ -525,6 +530,26 @@ class CapitalPilotDashboard
             return null;
         }
 
-        return optional(SolarSystem::query()->find($systemId))->name;
+        if (!array_key_exists($systemId, $this->solarSystemNameCache)) {
+            $this->solarSystemNameCache[$systemId] = optional(SolarSystem::query()->find($systemId))->name;
+        }
+
+        return $this->solarSystemNameCache[$systemId];
+    }
+
+    private function stationSystemId(int $stationId): ?int
+    {
+        if ($stationId <= 0) {
+            return null;
+        }
+
+        if (!array_key_exists($stationId, $this->stationSystemIdCache)) {
+            $station = StaStation::query()->find($stationId);
+            $systemId = $station ? (int) $station->getRawOriginal('solarSystemID') : 0;
+
+            $this->stationSystemIdCache[$stationId] = $systemId > 0 ? $systemId : null;
+        }
+
+        return $this->stationSystemIdCache[$stationId];
     }
 }
