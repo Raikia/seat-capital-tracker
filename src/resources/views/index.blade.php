@@ -129,6 +129,59 @@
             width: 28px;
         }
 
+        .capital-tracker-rollup-table td,
+        .capital-tracker-rollup-table th {
+            vertical-align: middle;
+        }
+
+        .capital-tracker-rollup-empty {
+            padding: 1.5rem;
+        }
+
+        .capital-tracker-rollup-shell .dataTables_wrapper {
+            padding: .75rem;
+        }
+
+        .capital-tracker-rollup-shell .dataTables_filter,
+        .capital-tracker-rollup-shell .dataTables_length,
+        .capital-tracker-rollup-shell .dataTables_info,
+        .capital-tracker-rollup-shell .dataTables_paginate {
+            padding-left: .25rem;
+            padding-right: .25rem;
+        }
+
+        .capital-tracker-rollup-shell .dataTables_length select {
+            display: inline-block;
+            margin-left: .35rem;
+            margin-right: .35rem;
+            min-width: 72px;
+            width: auto;
+        }
+
+        .capital-tracker-parking-pill {
+            margin-bottom: .2rem;
+        }
+
+        .capital-tracker-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+        }
+
+        .capital-tracker-freshness {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+        }
+
+        .capital-tracker-freshness-item {
+            align-items: center;
+            border: 1px solid rgba(255, 255, 255, .12);
+            display: flex;
+            gap: .35rem;
+            padding: .35rem .6rem;
+        }
+
         @media (max-width: 991.98px) {
             .capital-tracker-compare-fit-grid {
                 grid-template-columns: minmax(0, 1fr);
@@ -145,43 +198,79 @@
                 </div>
             </div>
 
+            @if(!$canSeeSupercaps)
+                <div class="alert alert-info mt-3 mb-0">
+                    Supercarrier and titan data is hidden because your account does not have the Capital Tracker supercap permission.
+                </div>
+            @endif
+
+            <div class="capital-tracker-freshness mt-3">
+                @foreach($freshness as $freshnessRow)
+                    <span
+                        class="capital-tracker-freshness-item rounded {{ $freshnessRow['stale'] ? 'text-warning' : 'text-success' }}"
+                        data-toggle="tooltip"
+                        title="{{ $freshnessRow['title'] }}">
+                        <i class="fas {{ $freshnessRow['stale'] ? 'fa-exclamation-triangle' : 'fa-check-circle' }}"></i>
+                        <span>{{ $freshnessRow['label'] }}:</span>
+                        <strong>{{ $freshnessRow['display'] }}</strong>
+                    </span>
+                @endforeach
+            </div>
+
+            <?php
+                $initialSkillAccounts = collect($pilots)
+                    ->map(fn ($pilot) => $pilot['main_character_id'] ?: $pilot['main_character_name'] ?: $pilot['character_id'])
+                    ->filter()
+                    ->unique()
+                    ->count();
+                $initialHullAccounts = collect($hulls)
+                    ->map(fn ($hull) => $hull['main_character_id'] ?: $hull['main_character_name'] ?: $hull['character_id'])
+                    ->filter()
+                    ->unique()
+                    ->count();
+                $initialHullCharacters = collect($hulls)
+                    ->pluck('character_id')
+                    ->filter()
+                    ->unique()
+                    ->count();
+            ?>
             <div class="row mt-4">
                 <div class="col-md-2 col-6 mb-3">
                     <div class="border rounded p-3 h-100">
-                        <small class="text-muted d-block">Groups</small>
-                        <strong class="h4 mb-0">{{ $summary['tracked_entities'] }}</strong>
+                        <small class="text-muted d-block">Tracked Groups</small>
+                        <strong class="h4 mb-0" id="capital-tracker-metric-groups">{{ $summary['tracked_entities'] }}</strong>
                     </div>
                 </div>
                 <div class="col-md-2 col-6 mb-3">
                     <div class="border rounded p-3 h-100">
-                        <small class="text-muted d-block">Pilots</small>
-                        <strong class="h4 mb-0">{{ $summary['pilots'] }}</strong>
+                        <small class="text-muted d-block">Accounts / Characters with Skills</small>
+                        <strong class="h4 mb-0" id="capital-tracker-metric-pilots">{{ $initialSkillAccounts }} / {{ $summary['pilots'] }}</strong>
                     </div>
                 </div>
                 <div class="col-md-2 col-6 mb-3">
                     <div class="border rounded p-3 h-100">
                         <small class="text-muted d-block">Capital Hulls</small>
-                        <strong class="h4 mb-0 text-info">{{ $summary['capital_assets'] }}</strong>
+                        <strong class="h4 mb-0 text-info" id="capital-tracker-metric-capital-hulls">{{ $summary['capital_assets'] }}</strong>
                     </div>
                 </div>
                 @if($canSeeSupercaps)
                     <div class="col-md-2 col-6 mb-3">
                         <div class="border rounded p-3 h-100">
                             <small class="text-muted d-block">Supercarriers / Titans</small>
-                            <strong class="h4 mb-0 text-warning">{{ $summary['supercarrier_assets'] }} / {{ $summary['titan_assets'] }}</strong>
+                            <strong class="h4 mb-0 text-warning" id="capital-tracker-metric-super-hulls">{{ $summary['supercarrier_assets'] }} / {{ $summary['titan_assets'] }}</strong>
                         </div>
                     </div>
                 @endif
                 <div class="col-md-2 col-6 mb-3">
                     <div class="border rounded p-3 h-100">
-                        <small class="text-muted d-block">Pilots With Hulls</small>
-                        <strong class="h4 mb-0 text-success">{{ $summary['with_assets'] }}</strong>
+                        <small class="text-muted d-block">Accounts / Characters with Hulls</small>
+                        <strong class="h4 mb-0 text-success" id="capital-tracker-metric-pilots-with-hulls">{{ $initialHullAccounts }} / {{ $initialHullCharacters }}</strong>
                     </div>
                 </div>
                 <div class="col-md-2 col-6 mb-3">
                     <div class="border rounded p-3 h-100">
                         <small class="text-muted d-block">Total Hulls</small>
-                        <strong class="h4 mb-0">{{ $summary['total_hulls'] }}</strong>
+                        <strong class="h4 mb-0" id="capital-tracker-metric-total-hulls">{{ $summary['total_hulls'] }}</strong>
                     </div>
                 </div>
             </div>
@@ -245,6 +334,66 @@
         </div>
     </div>
 
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+                    <h5 class="mb-0">Doctrine Readiness</h5>
+                    <small class="text-muted">Matches current filters</small>
+                </div>
+                <div class="card-body table-responsive p-0 capital-tracker-rollup-shell">
+                    <table class="table table-sm table-hover mb-0 capital-tracker-rollup-table" id="capital-tracker-pilot-rollup">
+                        <thead>
+                            <tr>
+                                <th>Main Character</th>
+                                <th class="text-right">Hulls</th>
+                                <th class="text-right">Ready</th>
+                                <th class="text-right">Avg Match</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="4" class="text-center text-muted capital-tracker-rollup-empty">Loading readiness...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer capital-tracker-toolbar">
+                    <button type="button" class="btn btn-default btn-sm capital-tracker-export-aggregate" data-aggregate-key="missing">
+                        <i class="fas fa-download"></i> Export Missing Multi-Buy
+                    </button>
+                    <button type="button" class="btn btn-default btn-sm capital-tracker-export-aggregate" data-aggregate-key="mismatched">
+                        <i class="fas fa-download"></i> Export Mismatched Multi-Buy
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+                    <h5 class="mb-0">Capital Parking</h5>
+                    <small class="text-muted">Systems matching current filters</small>
+                </div>
+                <div class="card-body table-responsive p-0 capital-tracker-rollup-shell">
+                    <table class="table table-sm table-hover mb-0 capital-tracker-rollup-table" id="capital-tracker-parking-rollup">
+                        <thead>
+                            <tr>
+                                <th>System</th>
+                                <th>Classes</th>
+                                <th class="text-right">Hulls</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="3" class="text-center text-muted capital-tracker-rollup-empty">Loading parking...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card mb-4">
         <div class="card-header">
             <h5 class="mb-0">Capital Hulls</h5>
@@ -266,11 +415,25 @@
                 </thead>
                 <tbody>
                     @forelse($hulls as $hull)
+                        <?php
+                            $match = $hull['doctrine_match'] ?? ['has_doctrine' => false, 'matched' => false, 'name' => 'No Doctrine', 'percent' => 0];
+                            $parkingGroup = $hull['group_name'] ?: 'Unknown';
+
+                            if (!empty($hull['dread_weapon_profile'])) {
+                                $parkingGroup .= ': ' . $hull['dread_weapon_profile']['label'];
+                            }
+                        ?>
                         <tr
                             data-table-kind="hulls"
                             data-ship-class="{{ $hull['ship_class'] }}"
                             data-ship-group="{{ $hull['group_name'] }}"
+                            data-parking-group="{{ $parkingGroup }}"
                             data-location-system="{{ $hull['location_system'] ?? '' }}"
+                            data-character-id="{{ $hull['character_id'] }}"
+                            data-main-character-key="{{ $hull['main_character_id'] ?: $hull['main_character_name'] ?: $hull['character_id'] }}"
+                            data-main-character="{{ $hull['main_character_name'] ?: $hull['main_character_id'] ?: '-' }}"
+                            data-doctrine-percent="{{ $match['percent'] ?? 0 }}"
+                            data-doctrine-matched="{{ !empty($match['matched']) ? '1' : '0' }}"
                             data-owned="1">
                             <td class="text-nowrap">
                                 @if($hull['main_character_id'])
@@ -327,9 +490,10 @@
                                 @endif
                             </td>
                             <td class="text-nowrap">
-                                <?php $match = $hull['doctrine_match'] ?? ['has_doctrine' => false, 'matched' => false, 'name' => 'Not Doctrine', 'percent' => 0]; ?>
                                 @if($match['matched'])
                                     <span class="badge badge-success">{{ $match['name'] }} - {{ $match['percent'] }}%</span>
+                                @elseif(!($match['has_doctrine'] ?? false))
+                                    <span class="badge badge-dark">No Doctrine</span>
                                 @else
                                     <span class="badge badge-secondary">Not Doctrine - {{ $match['percent'] }}%</span>
                                 @endif
@@ -401,7 +565,7 @@
                 </thead>
                 <tbody>
                     @forelse($pilots as $pilot)
-                        <tr data-table-kind="readiness" data-capital-ready="{{ $pilot['capital_ready'] ? '1' : '0' }}" data-supercapital-ready="{{ $pilot['supercapital_ready'] ? '1' : '0' }}" data-owned="{{ count($pilot['assets']) > 0 ? '1' : '0' }}">
+                        <tr data-table-kind="readiness" data-character-id="{{ $pilot['character_id'] }}" data-main-character-key="{{ $pilot['main_character_id'] ?: $pilot['main_character_name'] ?: $pilot['character_id'] }}" data-capital-ready="{{ $pilot['capital_ready'] ? '1' : '0' }}" data-supercapital-ready="{{ $pilot['supercapital_ready'] ? '1' : '0' }}" data-owned="{{ count($pilot['assets']) > 0 ? '1' : '0' }}">
                             <td class="text-nowrap">
                                 @if($pilot['main_character_id'])
                                     <a href="{{ route('seatcore::character.view.sheet', ['character' => $pilot['main_character_id']]) }}">
@@ -429,6 +593,7 @@
                             @foreach($shipGroups as $groupId => $shipGroup)
                                 <?php
                                     $readiness = $pilot['readiness_by_group'][$groupId] ?? ['eligible' => false, 'ships' => [], 'assets' => []];
+                                    $assetCount = count($readiness['assets']);
                                     $eligibleTooltip = collect($readiness['ships'])
                                         ->map(fn ($ship) => e($ship))
                                         ->implode('<br>');
@@ -449,8 +614,8 @@
                                         ->implode('<br>');
                                 ?>
                                 <td class="text-center text-nowrap">
-                                    @if($readiness['eligible'] && count($readiness['assets']) > 0)
-                                        <span class="badge badge-primary" data-toggle="tooltip" data-html="true" title="{!! $assetTooltip !!}">Has One</span>
+                                    @if($readiness['eligible'] && $assetCount > 0)
+                                        <span class="badge badge-primary" data-toggle="tooltip" data-html="true" title="{!! $assetTooltip !!}">Has {{ $assetCount }}</span>
                                     @elseif($readiness['eligible'])
                                         <span class="badge badge-success" data-toggle="tooltip" data-html="true" title="{!! $eligibleTooltip !!}">Can Fly</span>
                                     @else
@@ -514,6 +679,7 @@
     <script>
         $(function () {
             var capitalTrackerTables = [];
+            var capitalTrackerRollupTables = {};
 
             function initializeCapitalTrackerTable(selector, options) {
                 var $table = $(selector);
@@ -528,6 +694,35 @@
                     lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
                     stateSave: true,
                     autoWidth: false,
+                    language: {
+                        zeroRecords: 'No rows match this search.'
+                    }
+                }, options || {}));
+            }
+
+            function destroyRollupTable(selector) {
+                var $table = $(selector);
+
+                if ($.fn.DataTable && $.fn.DataTable.isDataTable($table)) {
+                    $table.DataTable().destroy();
+                }
+            }
+
+            function initializeRollupTable(selector, options) {
+                var $table = $(selector);
+
+                if (!$table.length || !$.fn.DataTable || $table.find('tbody td[colspan]').length) {
+                    return null;
+                }
+
+                return $table.DataTable($.extend({
+                    paging: true,
+                    pageLength: 10,
+                    lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+                    autoWidth: false,
+                    searching: true,
+                    ordering: true,
+                    stateSave: false,
                     language: {
                         zeroRecords: 'No rows match this search.'
                     }
@@ -585,6 +780,10 @@
 
                 var $row = $(settings.aoData[dataIndex].nTr);
 
+                if (!$row.data('table-kind')) {
+                    return true;
+                }
+
                 return classFilterMatches($row, $('#class').val())
                     && ownershipFilterMatches($row, $('#ownership').val())
                     && shipGroupFilterMatches($row, $('#ship_group').val())
@@ -604,7 +803,7 @@
                     return;
                 }
 
-                $('.capital-tracker-table-shell [data-toggle="tooltip"]').tooltip({
+                $('.capital-tracker-table-shell [data-toggle="tooltip"], .capital-tracker-freshness [data-toggle="tooltip"]').tooltip({
                     container: 'body',
                     placement: 'top'
                 });
@@ -643,6 +842,7 @@
             function multiBuyRows(rows) {
                 return (rows || []).map(function (row) {
                     return {
+                        type_id: row.type_id || null,
                         type_name: row.type_name || 'Unknown Item',
                         quantity: exportQuantity(row)
                     };
@@ -653,6 +853,36 @@
 
             function multiBuyText(rows) {
                 return multiBuyRows(rows).map(function (row) {
+                    return row.type_name + "\t" + row.quantity;
+                }).join("\n");
+            }
+
+            function aggregateMultiBuyRows(rows) {
+                var aggregate = {};
+                var ordered = [];
+
+                $.each(multiBuyRows(rows), function (index, row) {
+                    var key = String(row.type_id || '') + ':' + String(row.type_name || 'Unknown Item');
+
+                    if (!aggregate[key]) {
+                        aggregate[key] = {
+                            type_id: row.type_id || null,
+                            type_name: row.type_name || 'Unknown Item',
+                            quantity: 0
+                        };
+                        ordered.push(aggregate[key]);
+                    }
+
+                    aggregate[key].quantity += parseInt(row.quantity || 0, 10);
+                });
+
+                return ordered.sort(function (left, right) {
+                    return String(left.type_name).localeCompare(String(right.type_name));
+                });
+            }
+
+            function aggregateMultiBuyText(rows) {
+                return aggregateMultiBuyRows(rows).map(function (row) {
                     return row.type_name + "\t" + row.quantity;
                 }).join("\n");
             }
@@ -1031,6 +1261,287 @@
                     + '</div>';
             }
 
+            function filteredHullNodes() {
+                if (hullsTable) {
+                    return hullsTable.rows({ search: 'applied' }).nodes().toArray();
+                }
+
+                return $('#capital-tracker-hulls-table tbody tr[data-table-kind="hulls"]').toArray();
+            }
+
+            function filteredReadinessNodes() {
+                if (readinessTable) {
+                    return readinessTable.rows({ search: 'applied' }).nodes().toArray();
+                }
+
+                return $('#capital-tracker-readiness-table tbody tr[data-table-kind="readiness"]').toArray();
+            }
+
+            function compareFromHullNode(node) {
+                var $button = $(node).find('.capital-tracker-compare-fit').first();
+
+                if (!$button.length) {
+                    return null;
+                }
+
+                return dataJson($button, 'compare', null);
+            }
+
+            function bestDoctrineForHullNode(node) {
+                var compare = compareFromHullNode(node);
+
+                if (!compare) {
+                    return null;
+                }
+
+                return selectedDoctrine(compare);
+            }
+
+            function filteredDoctrineDiffRows(key) {
+                var rows = [];
+
+                $.each(filteredHullNodes(), function (index, node) {
+                    var selected = bestDoctrineForHullNode(node);
+                    var diff = selected ? (selected.diff || {}) : {};
+
+                    if (!selected) {
+                        return;
+                    }
+
+                    rows = rows.concat(key === 'mismatched' ? combineMismatchRows(diff) : (diff[key] || []));
+                });
+
+                return rows;
+            }
+
+            function updatePilotRollup() {
+                var pilots = {};
+
+                destroyRollupTable('#capital-tracker-pilot-rollup');
+
+                $.each(filteredHullNodes(), function (index, node) {
+                    var $row = $(node);
+                    var main = String($row.data('main-character') || '-');
+                    var selected = bestDoctrineForHullNode(node);
+                    var percent = selected ? parseInt(selected.percent || 0, 10) : parseInt($row.data('doctrine-percent') || 0, 10);
+                    var matched = selected ? percent >= 70 : String($row.data('doctrine-matched')) === '1';
+
+                    if (!pilots[main]) {
+                        pilots[main] = {
+                            main: main,
+                            hulls: 0,
+                            doctrineHulls: 0,
+                            ready: 0,
+                            percentTotal: 0
+                        };
+                    }
+
+                    pilots[main].hulls += 1;
+
+                    if (selected) {
+                        pilots[main].doctrineHulls += 1;
+                        pilots[main].percentTotal += isNaN(percent) ? 0 : percent;
+
+                        if (matched) {
+                            pilots[main].ready += 1;
+                        }
+                    }
+                });
+
+                var rows = Object.values(pilots).sort(function (left, right) {
+                    var leftAvg = left.doctrineHulls ? left.percentTotal / left.doctrineHulls : 0;
+                    var rightAvg = right.doctrineHulls ? right.percentTotal / right.doctrineHulls : 0;
+
+                    if (rightAvg !== leftAvg) {
+                        return rightAvg - leftAvg;
+                    }
+
+                    return left.main.localeCompare(right.main);
+                });
+
+                var html = rows.map(function (pilot) {
+                    var avg = pilot.doctrineHulls ? Math.round(pilot.percentTotal / pilot.doctrineHulls) + '%' : '-';
+                    var badge = pilot.doctrineHulls && pilot.ready === pilot.doctrineHulls
+                        ? 'badge-success'
+                        : (pilot.ready > 0 ? 'badge-warning' : 'badge-secondary');
+
+                    return '<tr>'
+                        + '<td>' + escapeHtml(pilot.main) + '</td>'
+                        + '<td class="text-right">' + escapeHtml(pilot.hulls) + '</td>'
+                        + '<td class="text-right"><span class="badge ' + badge + '">' + escapeHtml(pilot.ready) + ' / ' + escapeHtml(pilot.doctrineHulls) + '</span></td>'
+                        + '<td class="text-right">' + escapeHtml(avg) + '</td>'
+                        + '</tr>';
+                }).join('');
+
+                $('#capital-tracker-pilot-rollup tbody').html(html || '<tr><td colspan="4" class="text-center text-muted capital-tracker-rollup-empty">No hulls match the current filters.</td></tr>');
+
+                capitalTrackerRollupTables.pilots = initializeRollupTable('#capital-tracker-pilot-rollup', {
+                    order: [[3, 'desc'], [0, 'asc']],
+                    columnDefs: [
+                        { className: 'text-right', targets: [1, 2, 3] }
+                    ]
+                });
+            }
+
+            function parkingBadgeClass(group) {
+                group = String(group || '').toLowerCase();
+
+                if (group.indexOf('haw') !== -1) {
+                    return 'badge-info';
+                }
+
+                if (group.indexOf('anti-cap') !== -1) {
+                    return 'badge-danger';
+                }
+
+                if (group.indexOf('mixed') !== -1) {
+                    return 'badge-warning';
+                }
+
+                if (group.indexOf('dread') !== -1) {
+                    return 'badge-dark';
+                }
+
+                if (group.indexOf('force auxiliary') !== -1) {
+                    return 'badge-primary';
+                }
+
+                if (group.indexOf('carrier') !== -1 && group.indexOf('super') === -1) {
+                    return 'badge-success';
+                }
+
+                if (group.indexOf('supercarrier') !== -1) {
+                    return 'badge-warning';
+                }
+
+                if (group.indexOf('titan') !== -1) {
+                    return 'badge-danger';
+                }
+
+                return 'badge-secondary';
+            }
+
+            function updateParkingRollup() {
+                var systems = {};
+
+                destroyRollupTable('#capital-tracker-parking-rollup');
+
+                $.each(filteredHullNodes(), function (index, node) {
+                    var $row = $(node);
+                    var system = String($row.data('location-system') || 'Unknown');
+                    var group = String($row.data('parking-group') || $row.data('ship-group') || 'Unknown');
+
+                    if (!systems[system]) {
+                        systems[system] = {
+                            system: system,
+                            hulls: 0,
+                            groups: {}
+                        };
+                    }
+
+                    systems[system].hulls += 1;
+                    systems[system].groups[group] = (systems[system].groups[group] || 0) + 1;
+                });
+
+                var rows = Object.values(systems).sort(function (left, right) {
+                    if (right.hulls !== left.hulls) {
+                        return right.hulls - left.hulls;
+                    }
+
+                    return left.system.localeCompare(right.system);
+                });
+
+                var html = rows.map(function (system) {
+                    var groups = Object.keys(system.groups).sort().map(function (group) {
+                        return '<span class="badge ' + parkingBadgeClass(group) + ' mr-1 capital-tracker-parking-pill">' + escapeHtml(group) + ' ' + escapeHtml(system.groups[group]) + '</span>';
+                    }).join('');
+
+                    return '<tr>'
+                        + '<td>' + escapeHtml(system.system) + '</td>'
+                        + '<td>' + groups + '</td>'
+                        + '<td class="text-right">' + escapeHtml(system.hulls) + '</td>'
+                        + '</tr>';
+                }).join('');
+
+                $('#capital-tracker-parking-rollup tbody').html(html || '<tr><td colspan="3" class="text-center text-muted capital-tracker-rollup-empty">No hulls match the current filters.</td></tr>');
+
+                capitalTrackerRollupTables.parking = initializeRollupTable('#capital-tracker-parking-rollup', {
+                    order: [[2, 'desc'], [0, 'asc']],
+                    columnDefs: [
+                        { className: 'text-right', targets: [2] }
+                    ]
+                });
+            }
+
+            function updateSummaryMetrics() {
+                var hullNodes = filteredHullNodes();
+                var readinessNodes = filteredReadinessNodes();
+                var hullAccounts = {};
+                var hullCharacters = {};
+                var readinessAccounts = {};
+                var readinessCharacters = {};
+                var capitalHulls = 0;
+                var supercarriers = 0;
+                var titans = 0;
+
+                $.each(readinessNodes, function (index, node) {
+                    var $row = $(node);
+                    var characterId = String($row.data('character-id') || '');
+                    var accountKey = String($row.data('main-character-key') || characterId);
+
+                    if (characterId) {
+                        readinessCharacters[characterId] = true;
+                    }
+
+                    if (accountKey) {
+                        readinessAccounts[accountKey] = true;
+                    }
+                });
+
+                $.each(hullNodes, function (index, node) {
+                    var $row = $(node);
+                    var characterId = String($row.data('character-id') || '');
+                    var accountKey = String($row.data('main-character-key') || characterId);
+                    var shipClass = String($row.data('ship-class') || '');
+                    var shipGroup = String($row.data('ship-group') || '');
+
+                    if (characterId) {
+                        hullCharacters[characterId] = true;
+                    }
+
+                    if (accountKey) {
+                        hullAccounts[accountKey] = true;
+                    }
+
+                    if (shipClass === 'capital') {
+                        capitalHulls += 1;
+                    }
+
+                    if (shipGroup === 'Supercarrier') {
+                        supercarriers += 1;
+                    }
+
+                    if (shipGroup === 'Titan') {
+                        titans += 1;
+                    }
+                });
+
+                var skillAccountCount = ($('#ship_group').val() || $('#location_system').val()) ? Object.keys(hullAccounts).length : Object.keys(readinessAccounts).length;
+                var skillCharacterCount = ($('#ship_group').val() || $('#location_system').val()) ? Object.keys(hullCharacters).length : Object.keys(readinessCharacters).length;
+
+                $('#capital-tracker-metric-pilots').text(skillAccountCount + ' / ' + skillCharacterCount);
+                $('#capital-tracker-metric-capital-hulls').text(capitalHulls);
+                $('#capital-tracker-metric-super-hulls').text(supercarriers + ' / ' + titans);
+                $('#capital-tracker-metric-pilots-with-hulls').text(Object.keys(hullAccounts).length + ' / ' + Object.keys(hullCharacters).length);
+                $('#capital-tracker-metric-total-hulls').text(hullNodes.length);
+            }
+
+            function updateDashboardRollups() {
+                updateSummaryMetrics();
+                updatePilotRollup();
+                updateParkingRollup();
+            }
+
             function initializeCompareTables() {
                 if (!$.fn.DataTable) {
                     return;
@@ -1137,10 +1648,15 @@
             });
 
             capitalTrackerTables = [readinessTable, hullsTable].filter(Boolean);
-            applyCapitalTrackerFilters();
-            initializeCapitalTrackerTooltips();
-
             $('.capital-tracker-data-table').on('draw.dt', initializeCapitalTrackerTooltips);
+            $('#capital-tracker-hulls-table').on('draw.dt', updateDashboardRollups);
+            applyCapitalTrackerFilters();
+
+            if (!hullsTable) {
+                updateDashboardRollups();
+            }
+
+            initializeCapitalTrackerTooltips();
 
             $('#capital-tracker-filters').on('submit', function (event) {
                 event.preventDefault();
@@ -1212,6 +1728,17 @@
                 }
 
                 downloadText(safeDoctrineName + '-' + key + '-multibuy.txt', text + "\n");
+            });
+
+            $(document).on('click', '.capital-tracker-export-aggregate', function () {
+                var key = $(this).data('aggregate-key');
+                var text = aggregateMultiBuyText(filteredDoctrineDiffRows(key));
+
+                if (!text) {
+                    return;
+                }
+
+                downloadText('capital-tracker-' + key + '-multibuy.txt', text + "\n");
             });
         });
     </script>

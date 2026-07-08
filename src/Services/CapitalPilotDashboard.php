@@ -3,6 +3,7 @@
 namespace Raikia\SeatCapitalTracker\Services;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Raikia\SeatCapitalTracker\Models\TrackedEntity;
 use Seat\Eveapi\Models\Assets\CharacterAsset;
@@ -91,6 +92,28 @@ class CapitalPilotDashboard
         return $summary;
     }
 
+    public function freshness(): array
+    {
+        $trackedEntities = TrackedEntity::query()->get();
+
+        if ($trackedEntities->isEmpty()) {
+            return $this->emptyFreshness();
+        }
+
+        $characterIds = $this->trackedCharacters($trackedEntities)->pluck('character_id')->all();
+
+        if (count($characterIds) === 0) {
+            return $this->emptyFreshness();
+        }
+
+        return [
+            'skills' => $this->freshnessRow('Skills', CharacterSkill::query()->whereIn('character_id', $characterIds)->max('updated_at')),
+            'assets' => $this->freshnessRow('Assets', CharacterAsset::query()->whereIn('character_id', $characterIds)->max('updated_at')),
+            'locations' => $this->freshnessRow('Locations', CharacterLocation::query()->whereIn('character_id', $characterIds)->max('updated_at')),
+            'current_ship' => $this->freshnessRow('Current Ship', CharacterShip::query()->whereIn('character_id', $characterIds)->max('updated_at')),
+        ];
+    }
+
     private function filteredRows(Request $request, bool $includeSupercaps): Collection
     {
         $rows = $this->buildRows($includeSupercaps);
@@ -125,6 +148,29 @@ class CapitalPilotDashboard
             ->when($ownership === 'missing', function (Collection $rows) {
                 return $rows->filter(fn (array $row) => count($row['assets']) === 0);
             });
+    }
+
+    private function emptyFreshness(): array
+    {
+        return [
+            'skills' => $this->freshnessRow('Skills', null),
+            'assets' => $this->freshnessRow('Assets', null),
+            'locations' => $this->freshnessRow('Locations', null),
+            'current_ship' => $this->freshnessRow('Current Ship', null),
+        ];
+    }
+
+    private function freshnessRow(string $label, mixed $updatedAt): array
+    {
+        $timestamp = filled($updatedAt) ? Carbon::parse($updatedAt) : null;
+
+        return [
+            'label' => $label,
+            'updated_at' => $timestamp,
+            'display' => $timestamp ? $timestamp->diffForHumans() : 'No data',
+            'title' => $timestamp ? $timestamp->toDayDateTimeString() : 'No refresh data found for tracked characters.',
+            'stale' => !$timestamp || $timestamp->lt(now()->subHours(24)),
+        ];
     }
 
     private function buildRows(bool $includeSupercaps): Collection

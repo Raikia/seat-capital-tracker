@@ -28,7 +28,7 @@ class DoctrineFitMatcher
             return [
                 'has_doctrine' => false,
                 'matched' => false,
-                'name' => 'Not Doctrine',
+                'name' => 'No Doctrine',
                 'percent' => 0,
                 'doctrine_options' => [],
                 'diff' => $this->emptyDiff(),
@@ -75,7 +75,7 @@ class DoctrineFitMatcher
             return [
                 'has_doctrine' => false,
                 'matched' => false,
-                'name' => 'Not Doctrine',
+                'name' => 'No Doctrine',
                 'percent' => 0,
                 'doctrine_options' => [],
                 'diff' => $this->emptyDiff(),

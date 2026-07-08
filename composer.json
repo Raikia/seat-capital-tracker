@@ -19,6 +19,11 @@
             "Raikia\\SeatCapitalTracker\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Raikia\\SeatCapitalTracker\\Tests\\": "tests/"
+        }
+    },
     "extra": {
         "laravel": {
             "providers": [

@@ -15,11 +15,12 @@ class CapitalTrackerController extends Controller
         $pilots = $dashboard->pilots($request, $canSeeSupercaps);
         $hulls = $dashboard->hulls($request, $canSeeSupercaps);
         $summary = $dashboard->summary($canSeeSupercaps);
+        $freshness = $dashboard->freshness();
         $shipGroups = $catalog->groupColumns($canSeeSupercaps);
         $search = $request->get('search');
         $class = $request->get('class');
         $ownership = $request->get('ownership');
 
-        return view('seat-capital-tracker::index', compact('pilots', 'hulls', 'summary', 'shipGroups', 'search', 'class', 'ownership', 'canSeeSupercaps'));
+        return view('seat-capital-tracker::index', compact('pilots', 'hulls', 'summary', 'freshness', 'shipGroups', 'search', 'class', 'ownership', 'canSeeSupercaps'));
     }
 }
