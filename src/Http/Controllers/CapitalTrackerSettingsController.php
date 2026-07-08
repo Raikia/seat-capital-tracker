@@ -5,9 +5,11 @@ namespace Raikia\SeatCapitalTracker\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Raikia\SeatCapitalTracker\Models\DoctrineFit;
+use Raikia\SeatCapitalTracker\Models\LinkedDoctrine;
 use Raikia\SeatCapitalTracker\Models\TrackedEntity;
 use Raikia\SeatCapitalTracker\Services\DoctrineFitParser;
 use Raikia\SeatCapitalTracker\Services\SavedCharacterFittingDoctrineSource;
+use Raikia\SeatCapitalTracker\Services\SeatFittingDoctrineSync;
 use Seat\Eveapi\Models\Alliances\Alliance;
 use Seat\Eveapi\Models\Corporation\CorporationInfo;
 use Seat\Eveapi\Models\Universe\UniverseName;
@@ -15,20 +17,26 @@ use Seat\Web\Http\Controllers\Controller;
 
 class CapitalTrackerSettingsController extends Controller
 {
-    public function index()
+    public function index(SeatFittingDoctrineSync $seatFitting)
     {
         $canSeeSupercaps = auth()->user()->can('seat-capital-tracker.see_supercaps');
+        $seatFitting->syncLinkedDoctrines();
         $entities = TrackedEntity::query()
             ->orderBy('entity_type')
             ->orderBy('name')
+            ->get();
+        $linkedDoctrines = LinkedDoctrine::query()
+            ->where('source_type', SeatFittingDoctrineSync::SOURCE_TYPE)
+            ->orderBy('source_doctrine_name')
             ->get();
         $doctrineFits = DoctrineFit::query()
             ->when(!$canSeeSupercaps, fn ($query) => $query->where('ship_class', '!=', 'supercapital'))
             ->orderBy('ship_type_name')
             ->orderBy('name')
             ->get();
+        $seatFittingAvailable = $seatFitting->available();
 
-        return view('seat-capital-tracker::settings', compact('entities', 'doctrineFits', 'canSeeSupercaps'));
+        return view('seat-capital-tracker::settings', compact('entities', 'linkedDoctrines', 'doctrineFits', 'seatFittingAvailable', 'canSeeSupercaps'));
     }
 
     public function storeEntity(Request $request)
@@ -85,6 +93,7 @@ class CapitalTrackerSettingsController extends Controller
     public function updateDoctrineFit(Request $request, DoctrineFit $doctrineFit, DoctrineFitParser $parser)
     {
         $this->authorizeDoctrineVisibility($doctrineFit);
+        $this->authorizeManualDoctrineFit($doctrineFit);
         $data = $request->validate([
             'name' => 'nullable|string|max:255',
             'eft_text' => 'required|string',
@@ -108,9 +117,45 @@ class CapitalTrackerSettingsController extends Controller
     public function destroyDoctrineFit(DoctrineFit $doctrineFit)
     {
         $this->authorizeDoctrineVisibility($doctrineFit);
+        $this->authorizeManualDoctrineFit($doctrineFit);
         $doctrineFit->delete();
 
         return redirect()->route('capital-tracker.settings')->with('success', 'Doctrine fit deleted successfully.');
+    }
+
+    public function searchSeatFittingDoctrines(Request $request, SeatFittingDoctrineSync $seatFitting)
+    {
+        $query = trim((string) $request->input('q', ''));
+
+        return response()->json(['results' => $seatFitting->doctrines($query)]);
+    }
+
+    public function linkSeatFittingDoctrine(Request $request, SeatFittingDoctrineSync $seatFitting)
+    {
+        $data = $request->validate([
+            'source_doctrine_id' => 'required|integer|min:1',
+        ]);
+
+        $linked = $seatFitting->linkDoctrine((int) $data['source_doctrine_id']);
+
+        if (!$linked) {
+            throw ValidationException::withMessages([
+                'source_doctrine_id' => 'The selected seat-fitting doctrine could not be found.',
+            ]);
+        }
+
+        return redirect()->route('capital-tracker.settings')->with('success', 'seat-fitting doctrine linked successfully.');
+    }
+
+    public function unlinkSeatFittingDoctrine(LinkedDoctrine $linkedDoctrine, SeatFittingDoctrineSync $seatFitting)
+    {
+        if ($linkedDoctrine->source_type !== SeatFittingDoctrineSync::SOURCE_TYPE) {
+            abort(404);
+        }
+
+        $seatFitting->unlinkDoctrine($linkedDoctrine);
+
+        return redirect()->route('capital-tracker.settings')->with('success', 'seat-fitting doctrine unlinked successfully.');
     }
 
     public function searchCorporations(Request $request)
@@ -219,6 +264,13 @@ class CapitalTrackerSettingsController extends Controller
 
         if ($shipClass === 'supercapital' && !auth()->user()->can('seat-capital-tracker.see_supercaps')) {
             abort(403);
+        }
+    }
+
+    private function authorizeManualDoctrineFit(DoctrineFit $doctrineFit): void
+    {
+        if ($doctrineFit->is_linked) {
+            abort(403, 'Linked doctrine fits are managed by their source doctrine.');
         }
     }
 

@@ -17,6 +17,7 @@
         }
 
         .capital-tracker-table-shell .dataTables_length,
+        .capital-tracker-table-shell .dataTables_filter,
         .capital-tracker-table-shell .dataTables_info,
         .capital-tracker-table-shell .dataTables_paginate {
             padding-left: .25rem;
@@ -24,7 +25,22 @@
         }
 
         .capital-tracker-table-shell .dataTables_filter {
-            display: none;
+            text-align: right;
+        }
+
+        .capital-tracker-table-shell .dataTables_filter label {
+            align-items: center;
+            display: inline-flex;
+            gap: .5rem;
+            margin-bottom: 0;
+            white-space: nowrap;
+        }
+
+        .capital-tracker-table-shell .dataTables_filter input {
+            display: inline-block;
+            margin-left: 0;
+            min-width: 260px;
+            width: 320px;
         }
 
         .capital-tracker-table-shell .dataTables_length select {
@@ -186,6 +202,22 @@
             .capital-tracker-compare-fit-grid {
                 grid-template-columns: minmax(0, 1fr);
             }
+
+            .capital-tracker-table-shell .dataTables_filter {
+                margin-top: .75rem;
+                text-align: left;
+            }
+
+            .capital-tracker-table-shell .dataTables_filter label {
+                align-items: stretch;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .capital-tracker-table-shell .dataTables_filter input {
+                min-width: 0;
+                width: 100%;
+            }
         }
     </style>
 
@@ -290,7 +322,7 @@
                     ->values();
             ?>
             <form id="capital-tracker-filters" method="GET" action="{{ route('capital-tracker.index') }}" class="form-row align-items-end">
-                <div class="form-group col-lg-2 col-md-4">
+                <div class="form-group col-lg-3 col-md-6">
                     <label for="class">Readiness</label>
                     <select name="class" id="class" class="form-control">
                         <option value="">Any</option>
@@ -300,7 +332,7 @@
                         @endif
                     </select>
                 </div>
-                <div class="form-group col-lg-2 col-md-4">
+                <div class="form-group col-lg-3 col-md-6">
                     <label for="ship_group">Ship Class</label>
                     <select name="ship_group" id="ship_group" class="form-control">
                         <option value="">Any</option>
@@ -309,7 +341,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="form-group col-lg-2 col-md-4">
+                <div class="form-group col-lg-3 col-md-6">
                     <label for="location_system">System</label>
                     <select name="location_system" id="location_system" class="form-control">
                         <option value="">Any</option>
@@ -318,17 +350,13 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="form-group col-lg-2 col-md-4">
+                <div class="form-group col-lg-3 col-md-6">
                     <label for="ownership">Hull</label>
                     <select name="ownership" id="ownership" class="form-control">
                         <option value="">Any</option>
                         <option value="owned" {{ $ownership === 'owned' ? 'selected' : '' }}>Has capital asset</option>
                         <option value="missing" {{ $ownership === 'missing' ? 'selected' : '' }}>No capital asset</option>
                     </select>
-                </div>
-                <div class="form-group col-lg-4 col-md-8">
-                    <label for="search">Search</label>
-                    <input type="text" name="search" id="search" value="{{ $search }}" class="form-control" placeholder="Character, corporation, alliance, ship, system">
                 </div>
             </form>
         </div>
@@ -791,10 +819,8 @@
             });
 
             function applyCapitalTrackerFilters() {
-                var search = $('#search').val() || '';
-
                 capitalTrackerTables.forEach(function (table) {
-                    table.search(search).draw();
+                    table.draw();
                 });
             }
 
@@ -1649,6 +1675,7 @@
 
             capitalTrackerTables = [readinessTable, hullsTable].filter(Boolean);
             $('.capital-tracker-data-table').on('draw.dt', initializeCapitalTrackerTooltips);
+            $('#capital-tracker-readiness-table').on('draw.dt', updateSummaryMetrics);
             $('#capital-tracker-hulls-table').on('draw.dt', updateDashboardRollups);
             applyCapitalTrackerFilters();
 
@@ -1664,7 +1691,6 @@
             });
 
             $('#class, #ownership, #ship_group, #location_system').on('change', applyCapitalTrackerFilters);
-            $('#search').on('input', applyCapitalTrackerFilters);
 
             $(document).on('click', '.capital-tracker-view-fit', function () {
                 var fit = $(this).data('fit') || {};

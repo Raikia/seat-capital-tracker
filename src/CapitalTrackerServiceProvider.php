@@ -2,6 +2,9 @@
 
 namespace Raikia\SeatCapitalTracker;
 
+use Illuminate\Support\Facades\Event;
+use Raikia\SeatCapitalTracker\Listeners\SyncSeatFittingDoctrine;
+use Raikia\SeatCapitalTracker\Listeners\SyncSeatFittingFit;
 use Seat\Services\AbstractSeatPlugin;
 
 class CapitalTrackerServiceProvider extends AbstractSeatPlugin
@@ -11,6 +14,7 @@ class CapitalTrackerServiceProvider extends AbstractSeatPlugin
         $this->addRoutes();
         $this->addViews();
         $this->addTranslations();
+        $this->addEventListeners();
         $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
         $this->registerPermissions(__DIR__ . '/Config/capital-tracker.permissions.php', 'seat-capital-tracker');
     }
@@ -57,5 +61,16 @@ class CapitalTrackerServiceProvider extends AbstractSeatPlugin
     private function addTranslations()
     {
         $this->loadTranslationsFrom(__DIR__ . '/resources/lang', 'seat-capital-tracker');
+    }
+
+    private function addEventListeners()
+    {
+        if (class_exists('CryptaTech\\Seat\\Fitting\\Events\\DoctrineUpdated')) {
+            Event::listen('CryptaTech\\Seat\\Fitting\\Events\\DoctrineUpdated', SyncSeatFittingDoctrine::class);
+        }
+
+        if (class_exists('CryptaTech\\Seat\\Fitting\\Events\\FittingUpdated')) {
+            Event::listen('CryptaTech\\Seat\\Fitting\\Events\\FittingUpdated', SyncSeatFittingFit::class);
+        }
     }
 }

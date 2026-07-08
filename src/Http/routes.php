@@ -27,6 +27,10 @@ Route::group([
             'as' => 'capital-tracker.settings.search.saved-fittings',
             'uses' => 'CapitalTrackerSettingsController@searchSavedFittings',
         ]);
+        Route::get('/settings/search/seat-fitting-doctrines', [
+            'as' => 'capital-tracker.settings.search.seat-fitting-doctrines',
+            'uses' => 'CapitalTrackerSettingsController@searchSeatFittingDoctrines',
+        ]);
         Route::get('/settings/saved-fittings/{fittingId}', [
             'as' => 'capital-tracker.settings.saved-fittings.show',
             'uses' => 'CapitalTrackerSettingsController@showSavedFitting',
@@ -38,6 +42,14 @@ Route::group([
         Route::delete('/settings/entities/{entity}', [
             'as' => 'capital-tracker.settings.entities.destroy',
             'uses' => 'CapitalTrackerSettingsController@destroyEntity',
+        ]);
+        Route::post('/settings/seat-fitting-doctrines', [
+            'as' => 'capital-tracker.settings.seat-fitting-doctrines.store',
+            'uses' => 'CapitalTrackerSettingsController@linkSeatFittingDoctrine',
+        ]);
+        Route::delete('/settings/seat-fitting-doctrines/{linkedDoctrine}', [
+            'as' => 'capital-tracker.settings.seat-fitting-doctrines.destroy',
+            'uses' => 'CapitalTrackerSettingsController@unlinkSeatFittingDoctrine',
         ]);
         Route::post('/settings/doctrine-fits', [
             'as' => 'capital-tracker.settings.doctrine-fits.store',

@@ -16,11 +16,24 @@ class DoctrineFit extends Model
         'ship_class',
         'eft_text',
         'parsed_fit',
+        'source_type',
+        'source_doctrine_id',
+        'source_doctrine_name',
+        'source_fitting_id',
+        'source_synced_at',
     ];
 
     protected $casts = [
         'ship_type_id' => 'integer',
         'ship_group_id' => 'integer',
         'parsed_fit' => 'array',
+        'source_doctrine_id' => 'integer',
+        'source_fitting_id' => 'integer',
+        'source_synced_at' => 'datetime',
     ];
+
+    public function getIsLinkedAttribute(): bool
+    {
+        return filled($this->source_type);
+    }
 }

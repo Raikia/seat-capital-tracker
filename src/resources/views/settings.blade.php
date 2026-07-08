@@ -134,6 +134,67 @@
 
     <div class="card mb-4">
         <div class="card-header">
+            <h3 class="card-title">Linked seat-fitting Doctrines</h3>
+        </div>
+        <div class="card-body">
+            @if($seatFittingAvailable)
+                <form action="{{ route('capital-tracker.settings.seat-fitting-doctrines.store') }}" method="POST" class="mb-3">
+                    {{ csrf_field() }}
+                    <div class="form-group">
+                        <label>seat-fitting Doctrine</label>
+                        <select
+                            name="source_doctrine_id"
+                            class="form-control capital-tracker-seat-fitting-doctrine-select"
+                            data-search-url="{{ route('capital-tracker.settings.search.seat-fitting-doctrines') }}"
+                            data-placeholder="Search seat-fitting doctrines..."
+                            required
+                            style="width: 100%;"></select>
+                    </div>
+                    <button type="submit" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-link"></i> Link Doctrine
+                    </button>
+                </form>
+            @else
+                <div class="text-muted mb-3">The seat-fitting plugin is not installed or its tables are not available.</div>
+            @endif
+
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Doctrine</th>
+                            <th>Source ID</th>
+                            <th>Last Sync</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($linkedDoctrines as $linkedDoctrine)
+                            <tr>
+                                <td>{{ $linkedDoctrine->source_doctrine_name }}</td>
+                                <td>{{ $linkedDoctrine->source_doctrine_id }}</td>
+                                <td>{{ $linkedDoctrine->last_synced_at ? $linkedDoctrine->last_synced_at->diffForHumans() : 'Not synced yet' }}</td>
+                                <td class="text-right">
+                                    <form action="{{ route('capital-tracker.settings.seat-fitting-doctrines.destroy', $linkedDoctrine) }}" method="POST" class="d-inline capital-tracker-unlink-seat-fitting-doctrine">
+                                        {{ csrf_field() }}
+                                        {{ method_field('DELETE') }}
+                                        <button type="submit" class="btn btn-link btn-sm text-danger">Unlink</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="text-muted">No seat-fitting doctrines linked yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
             <h3 class="card-title">Add Doctrine Fit</h3>
         </div>
         <div class="card-body">
@@ -189,7 +250,15 @@
                             ];
                         ?>
                         <tr>
-                            <td>{{ $doctrineFit->name }}</td>
+                            <td>
+                                {{ $doctrineFit->name }}
+                                @if($doctrineFit->is_linked)
+                                    <div class="small text-muted">
+                                        <span class="badge badge-info">seat-fitting</span>
+                                        {{ $doctrineFit->source_doctrine_name }}
+                                    </div>
+                                @endif
+                            </td>
                             <td>{{ $doctrineFit->ship_type_name }}</td>
                             <td>{{ ucfirst($doctrineFit->ship_class) }}</td>
                             <td>{{ count($doctrineFit->parsed_fit['items'] ?? []) }}</td>
@@ -201,22 +270,24 @@
                                     title="View fit">
                                     <i class="fas fa-crosshairs"></i>
                                 </button>
-                                <button
-                                    type="button"
-                                    class="btn btn-default btn-xs capital-tracker-edit-doctrine"
-                                    data-action="{{ route('capital-tracker.settings.doctrine-fits.update', $doctrineFit) }}"
-                                    data-name='{!! e(json_encode($doctrineFit->name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
-                                    data-eft='{!! e(json_encode($doctrineFit->eft_text, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
-                                    title="Edit doctrine">
-                                    <i class="fas fa-edit"></i>
-                                </button>
-                                <form action="{{ route('capital-tracker.settings.doctrine-fits.destroy', $doctrineFit) }}" method="POST" class="d-inline capital-tracker-delete-doctrine">
-                                    {{ csrf_field() }}
-                                    {{ method_field('DELETE') }}
-                                    <button type="submit" class="btn btn-link btn-xs text-danger" title="Delete doctrine">
-                                        <i class="fas fa-trash"></i>
+                                @if(!$doctrineFit->is_linked)
+                                    <button
+                                        type="button"
+                                        class="btn btn-default btn-xs capital-tracker-edit-doctrine"
+                                        data-action="{{ route('capital-tracker.settings.doctrine-fits.update', $doctrineFit) }}"
+                                        data-name='{!! e(json_encode($doctrineFit->name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
+                                        data-eft='{!! e(json_encode($doctrineFit->eft_text, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) !!}'
+                                        title="Edit doctrine">
+                                        <i class="fas fa-edit"></i>
                                     </button>
-                                </form>
+                                    <form action="{{ route('capital-tracker.settings.doctrine-fits.destroy', $doctrineFit) }}" method="POST" class="d-inline capital-tracker-delete-doctrine">
+                                        {{ csrf_field() }}
+                                        {{ method_field('DELETE') }}
+                                        <button type="submit" class="btn btn-link btn-xs text-danger" title="Delete doctrine">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -394,6 +465,30 @@
                 });
             });
 
+            $('.capital-tracker-seat-fitting-doctrine-select').each(function () {
+                var $select = $(this);
+
+                $select.select2({
+                    ajax: {
+                        url: $select.data('search-url'),
+                        dataType: 'json',
+                        delay: 250,
+                        data: function (params) {
+                            return {
+                                q: params.term || ''
+                            };
+                        },
+                        processResults: function (data) {
+                            return data;
+                        }
+                    },
+                    minimumInputLength: 0,
+                    placeholder: $select.data('placeholder'),
+                    width: '100%',
+                    allowClear: true
+                });
+            });
+
             $('.capital-tracker-edit-doctrine').on('click', function () {
                 var $button = $(this);
                 var doctrineName = dataJson($button, 'name', '') || '';
@@ -407,6 +502,12 @@
 
             $('.capital-tracker-delete-doctrine').on('submit', function (event) {
                 if (!confirm('Delete this doctrine fit?')) {
+                    event.preventDefault();
+                }
+            });
+
+            $('.capital-tracker-unlink-seat-fitting-doctrine').on('submit', function (event) {
+                if (!confirm('Unlink this seat-fitting doctrine and remove its imported fits?')) {
                     event.preventDefault();
                 }
             });

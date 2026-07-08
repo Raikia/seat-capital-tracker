@@ -20,6 +20,20 @@ trait CreatesDatabaseSchema
             $table->string('ship_class');
             $table->mediumText('eft_text');
             $table->json('parsed_fit');
+            $table->string('source_type', 64)->nullable();
+            $table->unsignedBigInteger('source_doctrine_id')->nullable();
+            $table->string('source_doctrine_name')->nullable();
+            $table->unsignedBigInteger('source_fitting_id')->nullable();
+            $table->timestamp('source_synced_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('capital_tracker_linked_doctrines', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('source_type', 64);
+            $table->unsignedBigInteger('source_doctrine_id');
+            $table->string('source_doctrine_name');
+            $table->timestamp('last_synced_at')->nullable();
             $table->timestamps();
         });
 
@@ -102,6 +116,7 @@ trait CreatesDatabaseSchema
             'invTypes',
             'invGroups',
             'invCategories',
+            'capital_tracker_linked_doctrines',
             'capital_tracker_doctrine_fits',
         ] as $table) {
             Schema::dropIfExists($table);

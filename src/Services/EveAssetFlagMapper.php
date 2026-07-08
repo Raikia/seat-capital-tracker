@@ -91,6 +91,7 @@ class EveAssetFlagMapper
             87 => 'Drone Bay',
             133 => 'Fuel Bay',
             155 => 'Fleet Hangar',
+            158 => 'Fighter Bay',
         ];
 
         if ($flagNumber !== null && isset($knownNumbers[$flagNumber])) {

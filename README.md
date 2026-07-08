@@ -23,6 +23,7 @@ The plugin uses data SeAT already has from ESI. It does not replace SeAT assets,
 - Show a pilot-level doctrine readiness summary.
 - View current ship fits in an EVE-style fitting viewer.
 - Manage doctrine fits from EFT text or saved character fittings.
+- Link doctrines from the `cryptatech/seat-fitting` plugin when it is installed.
 - Compare current fits against doctrine fits.
 - Export missing or mismatched items in EVE multi-buy format.
 - Show freshness indicators for skills, assets, locations, and current ship data.
@@ -89,7 +90,9 @@ docker compose restart front worker scheduler
 
 ## Doctrine Fits
 
-Doctrine fits use normal EFT format. Paste the fit from EVE or load one from a character saved fitting.
+Doctrine fits use normal EFT format. Paste the fit from EVE, load one from a character saved fitting, or link a doctrine from the seat-fitting plugin.
+
+Linked seat-fitting doctrines stay linked. When a source doctrine or fitting changes in seat-fitting, Capital Tracker refreshes the imported capital and supercapital fits.
 
 Cargo is shown in the fitting viewer, but doctrine match percentage is based on the fitted ship: high slots, medium slots, low slots, rigs, drones, and fighters.
 
