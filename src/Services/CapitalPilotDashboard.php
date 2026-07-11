@@ -136,42 +136,6 @@ class CapitalPilotDashboard
         ];
     }
 
-    private function filteredRows(Request $request, bool $includeSupercaps): Collection
-    {
-        $rows = $this->buildRows($includeSupercaps);
-        $search = trim((string) $request->get('search', ''));
-        $class = $request->get('class');
-        $ownership = $request->get('ownership');
-
-        return $rows
-            ->when($search !== '', function (Collection $rows) use ($search) {
-                $needle = mb_strtolower($search);
-
-                return $rows->filter(function (array $row) use ($needle) {
-                    return str_contains(mb_strtolower(implode(' ', [
-                        $row['main_character_name'],
-                        $row['character_name'],
-                        $row['corporation_name'],
-                        $row['alliance_name'],
-                        implode(' ', $row['eligible_group_names']),
-                        implode(' ', collect($row['assets'])->pluck('type_name')->all()),
-                    ])), $needle);
-                });
-            })
-            ->when($class === 'capital', function (Collection $rows) {
-                return $rows->filter(fn (array $row) => $row['capital_ready']);
-            })
-            ->when($includeSupercaps && $class === 'supercapital', function (Collection $rows) {
-                return $rows->filter(fn (array $row) => $row['supercapital_ready']);
-            })
-            ->when($ownership === 'owned', function (Collection $rows) {
-                return $rows->filter(fn (array $row) => count($row['assets']) > 0);
-            })
-            ->when($ownership === 'missing', function (Collection $rows) {
-                return $rows->filter(fn (array $row) => count($row['assets']) === 0);
-            });
-    }
-
     private function emptyFreshness(): array
     {
         return [
