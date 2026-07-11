@@ -9,11 +9,19 @@ Route::group([
         'as' => 'capital-tracker.index',
         'uses' => 'CapitalTrackerController@index',
     ]);
+    Route::post('/fleet-helper', [
+        'as' => 'capital-tracker.fleet-helper',
+        'uses' => 'CapitalTrackerController@fleetHelper',
+    ]);
 
     Route::group(['middleware' => 'can:seat-capital-tracker.settings'], function () {
         Route::get('/settings', [
             'as' => 'capital-tracker.settings',
             'uses' => 'CapitalTrackerSettingsController@index',
+        ]);
+        Route::post('/settings/options', [
+            'as' => 'capital-tracker.settings.options.update',
+            'uses' => 'CapitalTrackerSettingsController@updateOptions',
         ]);
         Route::get('/settings/search/corporations', [
             'as' => 'capital-tracker.settings.search.corporations',

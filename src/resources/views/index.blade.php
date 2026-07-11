@@ -184,6 +184,18 @@
             gap: .5rem;
         }
 
+        .capital-tracker-fleet-helper-results {
+            display: none;
+        }
+
+        .capital-tracker-fleet-helper-textarea {
+            min-height: 220px;
+        }
+
+        .capital-tracker-stacked-modal {
+            z-index: 1070;
+        }
+
         .capital-tracker-freshness {
             display: flex;
             flex-wrap: wrap;
@@ -228,6 +240,9 @@
                     <h4 class="mb-1">Pilot Readiness</h4>
                     <p class="text-muted mb-0">Tracked members with skills for capital and supercapital hulls.</p>
                 </div>
+                <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#capital-tracker-fleet-helper-modal">
+                    <i class="fas fa-users"></i> Fleet Helper
+                </button>
             </div>
 
             @if(!$canSeeSupercaps)
@@ -445,6 +460,11 @@
                     @forelse($hulls as $hull)
                         <?php
                             $match = $hull['doctrine_match'] ?? ['has_doctrine' => false, 'matched' => false, 'name' => 'No Doctrine', 'percent' => 0];
+                            $fittingLabel = $match['matched']
+                                ? (($match['name'] ?? 'Doctrine') . ' - ' . ($match['percent'] ?? 0) . '%')
+                                : (!($match['has_doctrine'] ?? false)
+                                    ? 'No Doctrine'
+                                    : ('Not Doctrine - ' . ($match['percent'] ?? 0) . '%'));
                             $parkingGroup = $hull['group_name'] ?: 'Unknown';
 
                             if (!empty($hull['dread_weapon_profile'])) {
@@ -458,8 +478,14 @@
                             data-parking-group="{{ $parkingGroup }}"
                             data-location-system="{{ $hull['location_system'] ?? '' }}"
                             data-character-id="{{ $hull['character_id'] }}"
+                            data-character-name="{{ $hull['character_name'] ?: $hull['character_id'] }}"
                             data-main-character-key="{{ $hull['main_character_id'] ?: $hull['main_character_name'] ?: $hull['character_id'] }}"
                             data-main-character="{{ $hull['main_character_name'] ?: $hull['main_character_id'] ?: '-' }}"
+                            data-ship-type="{{ $hull['type_name'] }}"
+                            data-ship-name="{{ $hull['name'] ?: '-' }}"
+                            data-location="{{ $hull['location'] ?: 'Unknown' }}"
+                            data-source-label="{{ ($hull['source'] ?? null) === 'current_ship' ? 'Current Ship' : 'Asset' }}"
+                            data-fitting-label="{{ $fittingLabel }}"
                             data-doctrine-percent="{{ $match['percent'] ?? 0 }}"
                             data-doctrine-matched="{{ !empty($match['matched']) ? '1' : '0' }}"
                             data-owned="1">
@@ -699,6 +725,71 @@
             </div>
         </div>
     </div>
+
+    <div class="modal fade" id="capital-tracker-fleet-helper-modal" tabindex="-1" role="dialog" aria-labelledby="capital-tracker-fleet-helper-modal-title" aria-hidden="true">
+        <div class="modal-dialog modal-xl" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="capital-tracker-fleet-helper-modal-title">Fleet Helper</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="capital-tracker-fleet-members">Fleet Members</label>
+                        <textarea
+                            id="capital-tracker-fleet-members"
+                            class="form-control capital-tracker-fleet-helper-textarea"
+                            placeholder="Paste one character name per line"></textarea>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+                        <button type="button" class="btn btn-primary" id="capital-tracker-run-fleet-helper">
+                            <i class="fas fa-search"></i> Find Available Capitals
+                        </button>
+                        <div class="small text-muted capital-tracker-fleet-helper-summary"></div>
+                    </div>
+                    <div class="capital-tracker-fleet-helper-results">
+                        <div class="alert alert-warning capital-tracker-fleet-helper-unmatched" style="display: none;"></div>
+
+                        <h5>Capital Parking</h5>
+                        <div class="table-responsive mb-4">
+                            <table class="table table-sm table-hover" id="capital-tracker-fleet-parking-table">
+                                <thead>
+                                    <tr>
+                                        <th>System</th>
+                                        <th>Classes</th>
+                                        <th class="text-right">Hulls</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+
+                        <h5>Capital Hulls</h5>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover" id="capital-tracker-fleet-hulls-table">
+                                <thead>
+                                    <tr>
+                                        <th>Main Character</th>
+                                        <th>Character</th>
+                                        <th>Ship Class</th>
+                                        <th>Ship Type</th>
+                                        <th>Ship Name</th>
+                                        <th>Location</th>
+                                        <th>Source</th>
+                                        <th>Fitting</th>
+                                        <th class="text-right">View Fit</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('javascript')
@@ -708,6 +799,7 @@
         $(function () {
             var capitalTrackerTables = [];
             var capitalTrackerRollupTables = {};
+            var capitalTrackerFleetTables = {};
 
             function initializeCapitalTrackerTable(selector, options) {
                 var $table = $(selector);
@@ -1499,6 +1591,273 @@
                 });
             }
 
+            function normalizeFleetCharacterName(value) {
+                return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            }
+
+            function fleetCharacterNameFromLine(line) {
+                return String(line || '').trim().split(/\t/)[0].trim();
+            }
+
+            function parseFleetCharacterNames() {
+                var seen = {};
+
+                return $('#capital-tracker-fleet-members').val()
+                    .split(/\r?\n/)
+                    .map(fleetCharacterNameFromLine)
+                    .filter(function (name) {
+                        var key = normalizeFleetCharacterName(name);
+
+                        if (!key || seen[key]) {
+                            return false;
+                        }
+
+                        seen[key] = true;
+                        return true;
+                    });
+            }
+
+            function destroyFleetHelperTable(selector) {
+                var $table = $(selector);
+
+                if ($.fn.DataTable && $.fn.DataTable.isDataTable($table)) {
+                    $table.DataTable().destroy();
+                }
+            }
+
+            function initializeFleetHelperTables() {
+                if (!$.fn.DataTable) {
+                    return;
+                }
+
+                capitalTrackerFleetTables.parking = $('#capital-tracker-fleet-parking-table').DataTable({
+                    paging: true,
+                    pageLength: 10,
+                    lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+                    autoWidth: false,
+                    order: [[2, 'desc'], [0, 'asc']],
+                    columnDefs: [
+                        { className: 'text-right', targets: [2] }
+                    ],
+                    language: {
+                        zeroRecords: 'No systems found for this fleet.'
+                    }
+                });
+
+                capitalTrackerFleetTables.hulls = $('#capital-tracker-fleet-hulls-table').DataTable({
+                    paging: true,
+                    pageLength: 25,
+                    lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+                    autoWidth: false,
+                    order: [[0, 'asc'], [1, 'asc'], [2, 'asc'], [3, 'asc']],
+                    columnDefs: [
+                        { orderable: false, searchable: false, targets: [8] }
+                    ],
+                    language: {
+                        zeroRecords: 'No hulls found for this fleet.'
+                    }
+                });
+            }
+
+            function fleetParkingGroup(hull) {
+                var group = hull.group_name || 'Unknown';
+
+                if (hull.dread_weapon_profile && hull.dread_weapon_profile.label) {
+                    group += ': ' + hull.dread_weapon_profile.label;
+                }
+
+                return group;
+            }
+
+            function doctrineBadgeHtml(match) {
+                match = match || {};
+
+                if (match.matched) {
+                    return '<span class="badge badge-success">' + escapeHtml(match.name || 'Doctrine') + ' - ' + escapeHtml(match.percent || 0) + '%</span>';
+                }
+
+                if (!match.has_doctrine) {
+                    return '<span class="badge badge-dark">No Doctrine</span>';
+                }
+
+                return '<span class="badge badge-secondary">Not Doctrine - ' + escapeHtml(match.percent || 0) + '%</span>';
+            }
+
+            function fleetFitPayload(hull) {
+                return {
+                    ship_type_id: hull.type_id,
+                    ship_type_name: hull.type_name,
+                    fitting_name: hull.name || hull.type_name,
+                    items: hull.fit_items || []
+                };
+            }
+
+            function fleetComparePayload(hull, fitPayload) {
+                var match = hull.doctrine_match || {};
+
+                return {
+                    ship_type_name: hull.type_name,
+                    ship_name: hull.name || hull.type_name,
+                    doctrine_name: match.doctrine_name || match.name || 'Doctrine',
+                    percent: match.percent || 0,
+                    doctrine_fit: match.doctrine_fit || null,
+                    doctrine_options: match.doctrine_options || [],
+                    current_fit: fitPayload,
+                    diff: match.diff || {}
+                };
+            }
+
+            function jsonAttr(payload) {
+                return escapeHtml(JSON.stringify(payload || {}));
+            }
+
+            function fleetHullActions(hull) {
+                var fitPayload = fleetFitPayload(hull);
+                var comparePayload = fleetComparePayload(hull, fitPayload);
+                var match = hull.doctrine_match || {};
+                var html = '';
+
+                if ((match.doctrine_options || []).length > 0 || match.has_doctrine) {
+                    html += '<button type="button" class="btn btn-default btn-xs capital-tracker-compare-fit" data-compare="' + jsonAttr(comparePayload) + '" title="Compare doctrines">'
+                        + '<i class="fas fa-list-ul"></i>'
+                        + '</button> ';
+                }
+
+                html += '<button type="button" class="btn btn-default btn-xs capital-tracker-view-fit" data-fit="' + jsonAttr(fitPayload) + '" title="View current fit">'
+                    + '<i class="fas fa-crosshairs"></i>'
+                    + '</button>';
+
+                return html;
+            }
+
+            function renderFleetParking(hulls) {
+                var systems = {};
+
+                hulls.forEach(function (hull) {
+                    var system = hull.location_system || 'Unknown';
+                    var group = fleetParkingGroup(hull);
+
+                    if (!systems[system]) {
+                        systems[system] = {
+                            system: system,
+                            hulls: 0,
+                            groups: {}
+                        };
+                    }
+
+                    systems[system].hulls += 1;
+                    systems[system].groups[group] = (systems[system].groups[group] || 0) + 1;
+                });
+
+                var rows = Object.values(systems).sort(function (left, right) {
+                    if (right.hulls !== left.hulls) {
+                        return right.hulls - left.hulls;
+                    }
+
+                    return left.system.localeCompare(right.system);
+                });
+
+                $('#capital-tracker-fleet-parking-table tbody').html(rows.map(function (system) {
+                    var groups = Object.keys(system.groups).sort().map(function (group) {
+                        return '<span class="badge ' + parkingBadgeClass(group) + ' mr-1 capital-tracker-parking-pill">' + escapeHtml(group) + ' ' + escapeHtml(system.groups[group]) + '</span>';
+                    }).join('');
+
+                    return '<tr>'
+                        + '<td>' + escapeHtml(system.system) + '</td>'
+                        + '<td>' + groups + '</td>'
+                        + '<td class="text-right">' + escapeHtml(system.hulls) + '</td>'
+                        + '</tr>';
+                }).join(''));
+            }
+
+            function renderFleetHulls(hulls) {
+                $('#capital-tracker-fleet-hulls-table tbody').html(hulls.map(function (hull) {
+                    var location = escapeHtml(hull.location || 'Unknown');
+                    var shipClass = escapeHtml(hull.group_name || '-');
+
+                    if (hull.location_system) {
+                        location += '<div class="small text-muted">' + escapeHtml(hull.location_system) + '</div>';
+                    }
+
+                    if (hull.dread_weapon_profile && hull.dread_weapon_profile.label) {
+                        shipClass += ' <span class="badge ' + escapeHtml(hull.dread_weapon_profile.badge || 'badge-secondary') + ' ml-1">' + escapeHtml(hull.dread_weapon_profile.label) + '</span>';
+                    }
+
+                    return '<tr>'
+                        + '<td class="text-nowrap">' + escapeHtml(hull.main_character_name || hull.main_character_id || '-') + '</td>'
+                        + '<td class="text-nowrap"><strong>' + escapeHtml(hull.character_name || hull.character_id || '-') + '</strong></td>'
+                        + '<td class="text-nowrap">' + shipClass + '</td>'
+                        + '<td class="text-nowrap"><strong>' + escapeHtml(hull.type_name || '-') + '</strong></td>'
+                        + '<td>' + escapeHtml(hull.name || '-') + '</td>'
+                        + '<td>' + location + '</td>'
+                        + '<td class="text-nowrap">' + escapeHtml(hull.source === 'current_ship' ? 'Current Ship' : 'Asset') + '</td>'
+                        + '<td class="text-nowrap">' + doctrineBadgeHtml(hull.doctrine_match) + '</td>'
+                        + '<td class="text-right text-nowrap">' + fleetHullActions(hull) + '</td>'
+                        + '</tr>';
+                }).join(''));
+            }
+
+            function runFleetHelper() {
+                var names = parseFleetCharacterNames();
+                var $button = $('#capital-tracker-run-fleet-helper');
+
+                destroyFleetHelperTable('#capital-tracker-fleet-parking-table');
+                destroyFleetHelperTable('#capital-tracker-fleet-hulls-table');
+                $('#capital-tracker-fleet-parking-table tbody, #capital-tracker-fleet-hulls-table tbody').empty();
+                $('.capital-tracker-fleet-helper-results').show();
+                $('.capital-tracker-fleet-helper-unmatched').hide().empty();
+
+                if (!names.length) {
+                    $('.capital-tracker-fleet-helper-summary').text('Paste at least one fleet member.');
+                    initializeFleetHelperTables();
+                    return;
+                }
+
+                $('.capital-tracker-fleet-helper-summary').text('Checking fleet...');
+                $button.prop('disabled', true);
+
+                $.ajax({
+                    method: 'POST',
+                    url: '{{ route('capital-tracker.fleet-helper') }}',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        characters: names
+                    }
+                }).done(function (response) {
+                    var hulls = (response.hulls || []).sort(function (left, right) {
+                        return String(left.main_character_name || left.main_character_id || '').localeCompare(String(right.main_character_name || right.main_character_id || ''))
+                            || String(left.character_name || left.character_id || '').localeCompare(String(right.character_name || right.character_id || ''))
+                            || String(left.group_name || '').localeCompare(String(right.group_name || ''))
+                            || String(left.type_name || '').localeCompare(String(right.type_name || ''));
+                    });
+
+                    renderFleetParking(hulls);
+                    renderFleetHulls(hulls);
+                    initializeFleetHelperTables();
+
+                    $('.capital-tracker-fleet-helper-summary').text(
+                        (response.requested || names.length) + ' pasted, '
+                        + (response.matched || 0) + ' matched, '
+                        + (response.accounts || 0) + ' accounts, '
+                        + hulls.length + ' hulls'
+                    );
+
+                    if ((response.unmatched || []).length > 0) {
+                        $('.capital-tracker-fleet-helper-unmatched')
+                            .html('<strong>Not found in SeAT:</strong> ' + escapeHtml(response.unmatched.join(', ')))
+                            .show();
+                    }
+
+                    initializeCapitalTrackerTooltips();
+                }).fail(function () {
+                    $('.capital-tracker-fleet-helper-summary').text('Fleet Helper failed to load.');
+                    $('#capital-tracker-fleet-hulls-table tbody').html('');
+                    initializeFleetHelperTables();
+                }).always(function () {
+                    $button.prop('disabled', false);
+                });
+            }
+
             function updateSummaryMetrics() {
                 var hullNodes = filteredHullNodes();
                 var readinessNodes = filteredReadinessNodes();
@@ -1692,6 +2051,15 @@
 
             $('#class, #ownership, #ship_group, #location_system').on('change', applyCapitalTrackerFilters);
 
+            $('#capital-tracker-run-fleet-helper').on('click', runFleetHelper);
+
+            $('#capital-tracker-fleet-members').on('keydown', function (event) {
+                if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                    event.preventDefault();
+                    runFleetHelper();
+                }
+            });
+
             $(document).on('click', '.capital-tracker-view-fit', function () {
                 var fit = $(this).data('fit') || {};
 
@@ -1716,7 +2084,7 @@
                     $('.capital-tracker-fit-modal-body').html('<div class="text-center text-muted">The fitting viewer could not be loaded.</div>');
                 }
 
-                $('#capital-tracker-fit-modal').modal('show');
+                $('#capital-tracker-fit-modal').addClass('capital-tracker-stacked-modal').modal('show');
             });
 
             $(document).on('click', '.capital-tracker-compare-fit', function () {
@@ -1728,7 +2096,15 @@
                 $('#capital-tracker-compare-modal').data('compare', compare);
                 $('#capital-tracker-compare-modal-title').text((compare.ship_type_name || 'Ship') + ' Doctrine Comparison');
                 $('.capital-tracker-compare-body').html(renderCompareModal(compare));
-                $('#capital-tracker-compare-modal').one('shown.bs.modal', initializeCompareTables).modal('show');
+                $('#capital-tracker-compare-modal').addClass('capital-tracker-stacked-modal').one('shown.bs.modal', initializeCompareTables).modal('show');
+            });
+
+            $('#capital-tracker-fit-modal, #capital-tracker-compare-modal').on('hidden.bs.modal', function () {
+                $(this).removeClass('capital-tracker-stacked-modal');
+
+                if ($('#capital-tracker-fleet-helper-modal').hasClass('show')) {
+                    $('body').addClass('modal-open');
+                }
             });
 
             $(document).on('change', '.capital-tracker-doctrine-select', function () {

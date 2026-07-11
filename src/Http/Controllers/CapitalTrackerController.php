@@ -25,4 +25,17 @@ class CapitalTrackerController extends Controller
 
         return view('seat-capital-tracker::index', compact('pilots', 'hulls', 'summary', 'freshness', 'shipGroups', 'class', 'ownership', 'canSeeSupercaps'));
     }
+
+    public function fleetHelper(Request $request, CapitalPilotDashboard $dashboard)
+    {
+        $data = $request->validate([
+            'characters' => 'required|array',
+            'characters.*' => 'nullable|string|max:255',
+        ]);
+
+        return response()->json($dashboard->fleetHelper(
+            $data['characters'],
+            auth()->user()->can('seat-capital-tracker.see_supercaps')
+        ));
+    }
 }

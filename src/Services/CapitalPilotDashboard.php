@@ -5,6 +5,7 @@ namespace Raikia\SeatCapitalTracker\Services;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Raikia\SeatCapitalTracker\Models\CapitalTrackerSetting;
 use Raikia\SeatCapitalTracker\Models\TrackedEntity;
 use Seat\Eveapi\Models\Assets\CharacterAsset;
 use Seat\Eveapi\Models\Character\CharacterInfo;
@@ -45,30 +46,51 @@ class CapitalPilotDashboard
 
     public function hulls(Request $request, bool $includeSupercaps = true): Collection
     {
-        return $this->buildRows($includeSupercaps)
-            ->flatMap(function (array $row) use ($includeSupercaps) {
-                return collect($row['assets'])->map(function (array $asset) use ($row, $includeSupercaps) {
-                    $hull = array_merge($asset, [
-                        'character_id' => $row['character_id'],
-                        'character_name' => $row['character_name'],
-                        'main_character_id' => $row['main_character_id'],
-                        'main_character_name' => $row['main_character_name'],
-                        'ship_class' => CapitalShipCatalog::SHIP_GROUPS[$asset['group_id'] ?? null] ?? null,
-                    ]);
+        return $this->hullsFromRows($this->buildRows($includeSupercaps), $includeSupercaps);
+    }
 
-                    $hull['dread_weapon_profile'] = $this->dreadWeaponProfile($hull);
-                    $hull['doctrine_match'] = $this->doctrineMatcher->bestMatch($hull, $includeSupercaps);
-
-                    return $hull;
-                });
-            })
-            ->sortBy([
-                ['main_character_name', 'asc'],
-                ['character_name', 'asc'],
-                ['group_name', 'asc'],
-                ['type_name', 'asc'],
-            ])
+    public function fleetHelper(array $names, bool $includeSupercaps = true): array
+    {
+        $requestedNames = collect($names)
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique(fn ($name) => mb_strtolower($name))
             ->values();
+
+        if ($requestedNames->isEmpty()) {
+            return [
+                'requested' => 0,
+                'matched' => 0,
+                'accounts' => 0,
+                'unmatched' => [],
+                'hulls' => [],
+            ];
+        }
+
+        $matchedCharacters = CharacterInfo::query()
+            ->with('user.main_character')
+            ->whereIn('name', $requestedNames->all())
+            ->get(['character_id', 'name']);
+        $matchedNames = $matchedCharacters
+            ->mapWithKeys(fn (CharacterInfo $character) => [mb_strtolower($character->name) => true]);
+        $accountCharacters = $this->associatedCharactersFor($matchedCharacters);
+        $hulls = $this->hullsFromRows($this->rowsForCharacters($accountCharacters, $includeSupercaps), $includeSupercaps);
+        $accountKeys = $matchedCharacters
+            ->map(fn (CharacterInfo $character) => $this->mainCharacterKey($character))
+            ->filter()
+            ->unique()
+            ->values();
+
+        return [
+            'requested' => $requestedNames->count(),
+            'matched' => $matchedCharacters->count(),
+            'accounts' => $accountKeys->count(),
+            'unmatched' => $requestedNames
+                ->reject(fn ($name) => $matchedNames->has(mb_strtolower($name)))
+                ->values()
+                ->all(),
+            'hulls' => $hulls->values()->all(),
+        ];
     }
 
     public function summary(bool $includeSupercaps = true): array
@@ -187,13 +209,17 @@ class CapitalPilotDashboard
             return $this->rowsCache[$cacheKey] = collect();
         }
 
-        $characters = $this->trackedCharacters($trackedEntities);
+        return $this->rowsCache[$cacheKey] = $this->rowsForCharacters($this->trackedCharacters($trackedEntities), $includeSupercaps);
+    }
+
+    private function rowsForCharacters(Collection $characters, bool $includeSupercaps): Collection
+    {
         $requirements = $this->catalog->requirementsByShipType($includeSupercaps);
         $shipTypeIds = $requirements->keys()->all();
         $characterIds = $characters->pluck('character_id')->all();
 
         if ($characters->isEmpty() || $requirements->isEmpty()) {
-            return $this->rowsCache[$cacheKey] = collect();
+            return collect();
         }
 
         $skillsByCharacter = CharacterSkill::query()
@@ -238,7 +264,7 @@ class CapitalPilotDashboard
             ->get()
             ->keyBy('character_id');
 
-        return $this->rowsCache[$cacheKey] = $characters->map(function (CharacterInfo $character) use ($requirements, $skillsByCharacter, $assetsByCharacter, $shipsByCharacter, $contentsByCharacterAndShip, $locations, $includeSupercaps) {
+        return $characters->map(function (CharacterInfo $character) use ($requirements, $skillsByCharacter, $assetsByCharacter, $shipsByCharacter, $contentsByCharacterAndShip, $locations, $includeSupercaps) {
             $skills = $skillsByCharacter->get($character->character_id, collect());
             $eligibleShips = $requirements->filter(function (array $ship) use ($skills) {
                 return $ship['requirements']->every(function (array $requirement) use ($skills) {
@@ -311,6 +337,17 @@ class CapitalPilotDashboard
 
     private function trackedCharacters(Collection $trackedEntities): Collection
     {
+        $characters = $this->monitoredCharacters($trackedEntities);
+
+        if (!CapitalTrackerSetting::bool(CapitalTrackerSetting::INCLUDE_ASSOCIATED_ALTS)) {
+            return $characters;
+        }
+
+        return $this->associatedCharactersFor($characters);
+    }
+
+    private function monitoredCharacters(Collection $trackedEntities): Collection
+    {
         $corporationIds = $trackedEntities
             ->where('entity_type', TrackedEntity::TYPE_CORPORATION)
             ->pluck('entity_id')
@@ -337,6 +374,75 @@ class CapitalPilotDashboard
             })
             ->orderBy('name')
             ->get(['character_id', 'name']);
+    }
+
+    private function associatedCharactersFor(Collection $characters): Collection
+    {
+        if ($characters->isEmpty()) {
+            return collect();
+        }
+
+        $userIds = $characters
+            ->map(fn (CharacterInfo $character) => optional($character->user)->id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $unassociatedCharacterIds = $characters
+            ->filter(fn (CharacterInfo $character) => !optional($character->user)->id)
+            ->pluck('character_id')
+            ->all();
+
+        return CharacterInfo::query()
+            ->with('affiliation.corporation', 'affiliation.alliance', 'user.main_character')
+            ->where(function ($query) use ($userIds, $unassociatedCharacterIds) {
+                if (count($userIds) > 0) {
+                    $query->whereHas('user', fn ($userQuery) => $userQuery->whereIn('id', $userIds));
+                }
+
+                if (count($unassociatedCharacterIds) > 0) {
+                    $method = count($userIds) > 0 ? 'orWhereIn' : 'whereIn';
+                    $query->{$method}('character_id', $unassociatedCharacterIds);
+                }
+            })
+            ->orderBy('name')
+            ->get(['character_id', 'name']);
+    }
+
+    private function hullsFromRows(Collection $rows, bool $includeSupercaps): Collection
+    {
+        return $rows
+            ->flatMap(function (array $row) use ($includeSupercaps) {
+                return collect($row['assets'])->map(function (array $asset) use ($row, $includeSupercaps) {
+                    $hull = array_merge($asset, [
+                        'character_id' => $row['character_id'],
+                        'character_name' => $row['character_name'],
+                        'main_character_id' => $row['main_character_id'],
+                        'main_character_name' => $row['main_character_name'],
+                        'main_character_key' => $row['main_character_id'] ?: $row['main_character_name'] ?: $row['character_id'],
+                        'ship_class' => CapitalShipCatalog::SHIP_GROUPS[$asset['group_id'] ?? null] ?? null,
+                    ]);
+
+                    $hull['dread_weapon_profile'] = $this->dreadWeaponProfile($hull);
+                    $hull['doctrine_match'] = $this->doctrineMatcher->bestMatch($hull, $includeSupercaps);
+
+                    return $hull;
+                });
+            })
+            ->sortBy([
+                ['main_character_name', 'asc'],
+                ['character_name', 'asc'],
+                ['group_name', 'asc'],
+                ['type_name', 'asc'],
+            ])
+            ->values();
+    }
+
+    private function mainCharacterKey(CharacterInfo $character): string
+    {
+        return (string) (optional(optional($character->user)->main_character)->character_id
+            ?: optional(optional($character->user)->main_character)->name
+            ?: $character->character_id);
     }
 
     private function hasAssetClass(array $row, string $class): bool

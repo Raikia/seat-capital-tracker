@@ -4,6 +4,7 @@ namespace Raikia\SeatCapitalTracker\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Raikia\SeatCapitalTracker\Models\CapitalTrackerSetting;
 use Raikia\SeatCapitalTracker\Models\DoctrineFit;
 use Raikia\SeatCapitalTracker\Models\LinkedDoctrine;
 use Raikia\SeatCapitalTracker\Models\TrackedEntity;
@@ -35,8 +36,19 @@ class CapitalTrackerSettingsController extends Controller
             ->orderBy('name')
             ->get();
         $seatFittingAvailable = $seatFitting->available();
+        $includeAssociatedAlts = CapitalTrackerSetting::bool(CapitalTrackerSetting::INCLUDE_ASSOCIATED_ALTS);
 
-        return view('seat-capital-tracker::settings', compact('entities', 'linkedDoctrines', 'doctrineFits', 'seatFittingAvailable', 'canSeeSupercaps'));
+        return view('seat-capital-tracker::settings', compact('entities', 'linkedDoctrines', 'doctrineFits', 'seatFittingAvailable', 'canSeeSupercaps', 'includeAssociatedAlts'));
+    }
+
+    public function updateOptions(Request $request)
+    {
+        CapitalTrackerSetting::setBool(
+            CapitalTrackerSetting::INCLUDE_ASSOCIATED_ALTS,
+            $request->boolean('include_associated_alts')
+        );
+
+        return redirect()->route('capital-tracker.settings')->with('success', 'Capital Tracker options updated successfully.');
     }
 
     public function storeEntity(Request $request)

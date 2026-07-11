@@ -94,6 +94,35 @@
 
     <div class="card mb-4">
         <div class="card-header">
+            <h3 class="card-title">Tracking Options</h3>
+        </div>
+        <div class="card-body">
+            <form action="{{ route('capital-tracker.settings.options.update') }}" method="POST">
+                {{ csrf_field() }}
+                <div class="custom-control custom-checkbox mb-3">
+                    <input
+                        type="checkbox"
+                        name="include_associated_alts"
+                        value="1"
+                        class="custom-control-input"
+                        id="capital-tracker-include-associated-alts"
+                        {{ $includeAssociatedAlts ? 'checked' : '' }}>
+                    <label class="custom-control-label" for="capital-tracker-include-associated-alts">
+                        Include associated alts for tracked groups
+                    </label>
+                    <div class="small text-muted mt-1">
+                        When enabled, any account with a character in a tracked corporation or alliance will include all characters on that account.
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    <i class="fas fa-save"></i> Save Options
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">
             <h3 class="card-title">Tracked Groups</h3>
         </div>
         <div class="card-body table-responsive p-0">

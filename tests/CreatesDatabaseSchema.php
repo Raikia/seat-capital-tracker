@@ -37,6 +37,13 @@ trait CreatesDatabaseSchema
             $table->timestamps();
         });
 
+        Schema::create('capital_tracker_settings', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('invCategories', function (Blueprint $table) {
             $table->bigInteger('categoryID')->primary();
             $table->string('categoryName')->nullable();
@@ -116,6 +123,7 @@ trait CreatesDatabaseSchema
             'invTypes',
             'invGroups',
             'invCategories',
+            'capital_tracker_settings',
             'capital_tracker_linked_doctrines',
             'capital_tracker_doctrine_fits',
         ] as $table) {
