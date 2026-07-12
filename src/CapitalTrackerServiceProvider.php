@@ -27,6 +27,7 @@ class CapitalTrackerServiceProvider extends AbstractSeatPlugin
         $this->mergeConfigFrom(
             __DIR__ . '/Config/capital-tracker.sidebar.php', 'package.sidebar'
         );
+        require_once __DIR__ . '/database/seeders/ScheduleSeeder.php';
         $this->registerDatabaseSeeders([
             ScheduleSeeder::class,
         ]);
