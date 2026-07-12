@@ -26,13 +26,18 @@ The plugin uses data SeAT already has from ESI. It does not replace SeAT assets,
 - Link doctrines from the `cryptatech/seat-fitting` plugin when it is installed.
 - Compare current fits against doctrine fits.
 - Export missing or mismatched items in EVE multi-buy format.
-- Show freshness indicators for skills, assets, locations, and current ship data.
+- Use Fleet Helper to paste a fleet list, find the matched accounts, and pick one capital option per pilot.
+- Export selected Fleet Helper choices for in-game chat or fleet notes.
+- Cache the dashboard with an hourly SeAT job so normal page loads stay fast.
+- Show when the dashboard snapshot last refreshed.
 
 ## Data Freshness
 
-Capital Tracker shows what SeAT knows right now.
+Capital Tracker shows what SeAT knew when the dashboard snapshot last refreshed.
 
-If a character's assets, skills, location, or current ship have not refreshed recently, the dashboard can be stale. The top of the dashboard shows freshness indicators so directors can tell whether they are looking at recent data or old ESI pulls.
+The plugin queues a SeAT job every hour to rebuild the dashboard data. The dashboard also has a **Refresh Now** button for admins who want to queue a new snapshot immediately.
+
+If a character's assets, skills, location, or current ship have not refreshed recently, the dashboard can still be stale. The top of the dashboard shows when the cached snapshot was built; the underlying data still depends on SeAT's normal ESI refreshes.
 
 If a ship is missing, a fit looks wrong, or a location seems off, check the character's SeAT refresh status first.
 
@@ -70,7 +75,8 @@ After installing:
 2. Open `Capital Tracker -> Settings`.
 3. Add the corporation or alliance you want to track.
 4. Add doctrine fits if you want doctrine matching.
-5. Open the dashboard.
+5. Queue the first dashboard refresh with `php artisan seat-capital-tracker:refresh`, or use **Refresh Now** on the dashboard.
+6. Open the dashboard.
 
 ## Updating
 
@@ -87,6 +93,16 @@ docker compose exec front composer update raikia/seat-capital-tracker
 docker compose exec front php artisan migrate
 docker compose restart front worker scheduler
 ```
+
+## Refresh Job
+
+Capital Tracker registers a SeAT schedule for:
+
+```bash
+php artisan seat-capital-tracker:refresh
+```
+
+That command queues a unique dashboard refresh job. The job rebuilds the cached dashboard snapshot, syncs linked seat-fitting doctrines, and keeps the previous completed snapshot available while the new one is running.
 
 ## Doctrine Fits
 

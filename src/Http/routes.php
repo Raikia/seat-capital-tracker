@@ -15,6 +15,10 @@ Route::group([
     ]);
 
     Route::group(['middleware' => 'can:seat-capital-tracker.settings'], function () {
+        Route::post('/refresh', [
+            'as' => 'capital-tracker.refresh',
+            'uses' => 'CapitalTrackerController@refresh',
+        ]);
         Route::get('/settings', [
             'as' => 'capital-tracker.settings',
             'uses' => 'CapitalTrackerSettingsController@index',

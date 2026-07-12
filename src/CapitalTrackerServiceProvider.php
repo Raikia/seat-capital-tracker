@@ -3,6 +3,8 @@
 namespace Raikia\SeatCapitalTracker;
 
 use Illuminate\Support\Facades\Event;
+use Raikia\SeatCapitalTracker\Console\Commands\RefreshCapitalTrackerSnapshot;
+use Raikia\SeatCapitalTracker\Database\Seeders\ScheduleSeeder;
 use Raikia\SeatCapitalTracker\Listeners\SyncSeatFittingDoctrine;
 use Raikia\SeatCapitalTracker\Listeners\SyncSeatFittingFit;
 use Seat\Services\AbstractSeatPlugin;
@@ -17,6 +19,7 @@ class CapitalTrackerServiceProvider extends AbstractSeatPlugin
         $this->addEventListeners();
         $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
         $this->registerPermissions(__DIR__ . '/Config/capital-tracker.permissions.php', 'seat-capital-tracker');
+        $this->registerCommands();
     }
 
     public function register()
@@ -24,6 +27,9 @@ class CapitalTrackerServiceProvider extends AbstractSeatPlugin
         $this->mergeConfigFrom(
             __DIR__ . '/Config/capital-tracker.sidebar.php', 'package.sidebar'
         );
+        $this->registerDatabaseSeeders([
+            ScheduleSeeder::class,
+        ]);
     }
 
     public function getName(): string
@@ -71,6 +77,15 @@ class CapitalTrackerServiceProvider extends AbstractSeatPlugin
 
         if (class_exists('CryptaTech\\Seat\\Fitting\\Events\\FittingUpdated')) {
             Event::listen('CryptaTech\\Seat\\Fitting\\Events\\FittingUpdated', SyncSeatFittingFit::class);
+        }
+    }
+
+    private function registerCommands()
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                RefreshCapitalTrackerSnapshot::class,
+            ]);
         }
     }
 }

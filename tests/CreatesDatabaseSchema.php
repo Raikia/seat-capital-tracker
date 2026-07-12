@@ -56,6 +56,17 @@ trait CreatesDatabaseSchema
             $table->timestamps();
         });
 
+        Schema::create('capital_tracker_snapshots', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('key')->unique();
+            $table->longText('payload')->nullable();
+            $table->timestamp('started_at')->nullable();
+            $table->timestamp('completed_at')->nullable();
+            $table->timestamp('failed_at')->nullable();
+            $table->text('error')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('users', function (Blueprint $table) {
             $table->increments('id');
             $table->string('name')->nullable();
@@ -279,6 +290,7 @@ trait CreatesDatabaseSchema
             'refresh_tokens',
             'character_infos',
             'users',
+            'capital_tracker_snapshots',
             'capital_tracker_settings',
             'capital_tracker_entities',
             'capital_tracker_linked_doctrines',

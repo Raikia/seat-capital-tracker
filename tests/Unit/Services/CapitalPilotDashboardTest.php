@@ -5,8 +5,10 @@ namespace Raikia\SeatCapitalTracker\Tests\Unit\Services;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Raikia\SeatCapitalTracker\Models\CapitalTrackerSetting;
+use Raikia\SeatCapitalTracker\Models\CapitalTrackerSnapshot;
 use Raikia\SeatCapitalTracker\Models\TrackedEntity;
 use Raikia\SeatCapitalTracker\Services\CapitalPilotDashboard;
+use Raikia\SeatCapitalTracker\Services\CapitalTrackerSnapshotRepository;
 use Raikia\SeatCapitalTracker\Tests\TestCase;
 
 class CapitalPilotDashboardTest extends TestCase
@@ -44,6 +46,29 @@ class CapitalPilotDashboardTest extends TestCase
         $this->assertSame(1, $result['accounts']);
         $this->assertSame(['Not In Seat'], $result['unmatched']);
         $this->assertSame(['Out Of Corp Capital Alt'], collect($result['hulls'])->pluck('character_name')->all());
+    }
+
+    public function test_dashboard_snapshot_refresh_caches_dashboard_and_fleet_helper_hulls(): void
+    {
+        $this->seedCapitalDashboardFixtures();
+        CapitalTrackerSetting::setBool(CapitalTrackerSetting::INCLUDE_ASSOCIATED_ALTS, true);
+
+        $snapshot = app(CapitalTrackerSnapshotRepository::class)->refresh();
+
+        $this->assertInstanceOf(CapitalTrackerSnapshot::class, $snapshot);
+        $this->assertNotNull($snapshot->completed_at);
+
+        $data = app(CapitalTrackerSnapshotRepository::class)->dashboardData(true);
+
+        $this->assertSame(2, $data['summary']['total_hulls']);
+        $this->assertSame([
+            'Out Of Corp Capital Alt',
+            'Tracked Capital Pilot',
+        ], $data['hulls']->pluck('character_name')->sort()->values()->all());
+
+        $fleetHelper = app(CapitalTrackerSnapshotRepository::class)->fleetHelper(['Tracked Subcap Main'], true);
+
+        $this->assertSame(['Out Of Corp Capital Alt'], collect($fleetHelper['hulls'])->pluck('character_name')->all());
     }
 
     private function seedCapitalDashboardFixtures(): void

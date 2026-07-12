@@ -301,9 +301,47 @@
                     <h4 class="mb-1">Pilot Readiness</h4>
                     <p class="text-muted mb-0">Tracked members with skills for capital and supercapital hulls.</p>
                 </div>
-                <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#capital-tracker-fleet-helper-modal">
-                    <i class="fas fa-users"></i> Fleet Helper
-                </button>
+                <div class="capital-tracker-toolbar">
+                    @can('seat-capital-tracker.settings')
+                        <form action="{{ route('capital-tracker.refresh') }}" method="POST" class="mb-0">
+                            @csrf
+                            <button type="submit" class="btn btn-default btn-sm">
+                                <i class="fas fa-sync"></i> Refresh Now
+                            </button>
+                        </form>
+                    @endcan
+                    <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#capital-tracker-fleet-helper-modal">
+                        <i class="fas fa-users"></i> Fleet Helper
+                    </button>
+                </div>
+            </div>
+
+            <div class="capital-tracker-freshness mt-3">
+                <span
+                    class="capital-tracker-freshness-item rounded {{ $snapshotStatus['stale'] ? 'text-warning' : 'text-success' }}"
+                    data-toggle="tooltip"
+                    title="{{ $snapshotStatus['completed_title'] }}">
+                    <i class="fas {{ $snapshotStatus['stale'] ? 'fa-exclamation-triangle' : 'fa-check-circle' }}"></i>
+                    <span>Dashboard Snapshot:</span>
+                    <strong>{{ $snapshotStatus['completed_display'] }}</strong>
+                </span>
+                @if($snapshotStatus['refreshing'])
+                    <span class="capital-tracker-freshness-item rounded text-info">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Refresh:</span>
+                        <strong>Running</strong>
+                    </span>
+                @endif
+                @if($snapshotStatus['failed_at'])
+                    <span
+                        class="capital-tracker-freshness-item rounded text-danger"
+                        data-toggle="tooltip"
+                        title="{{ $snapshotStatus['error'] ?: 'The last dashboard refresh failed.' }}">
+                        <i class="fas fa-times-circle"></i>
+                        <span>Last Failure:</span>
+                        <strong>{{ $snapshotStatus['failed_display'] }}</strong>
+                    </span>
+                @endif
             </div>
 
             @if(!$canSeeSupercaps)
@@ -312,18 +350,11 @@
                 </div>
             @endif
 
-            <div class="capital-tracker-freshness mt-3">
-                @foreach($freshness as $freshnessRow)
-                    <span
-                        class="capital-tracker-freshness-item rounded {{ $freshnessRow['stale'] ? 'text-warning' : 'text-success' }}"
-                        data-toggle="tooltip"
-                        title="{{ $freshnessRow['title'] }}">
-                        <i class="fas {{ $freshnessRow['stale'] ? 'fa-exclamation-triangle' : 'fa-check-circle' }}"></i>
-                        <span>{{ $freshnessRow['label'] }}:</span>
-                        <strong>{{ $freshnessRow['display'] }}</strong>
-                    </span>
-                @endforeach
-            </div>
+            @if(!$snapshotStatus['exists'])
+                <div class="alert alert-warning mt-3 mb-0">
+                    No dashboard snapshot has completed yet. A refresh has been queued; use Refresh Now if you want to queue another attempt.
+                </div>
+            @endif
 
             <?php
                 $initialSkillAccounts = collect($pilots)

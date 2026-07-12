@@ -51,6 +51,11 @@ class CapitalPilotDashboard
 
     public function fleetHelper(array $names, bool $includeSupercaps = true): array
     {
+        return $this->fleetHelperFromHulls($names, $this->accountHulls($includeSupercaps));
+    }
+
+    public function fleetHelperFromHulls(array $names, Collection|array $hulls): array
+    {
         $requestedNames = collect($names)
             ->map(fn ($name) => trim((string) $name))
             ->filter()
@@ -73,12 +78,19 @@ class CapitalPilotDashboard
             ->get(['character_id', 'name']);
         $matchedNames = $matchedCharacters
             ->mapWithKeys(fn (CharacterInfo $character) => [mb_strtolower($character->name) => true]);
-        $accountCharacters = $this->associatedCharactersFor($matchedCharacters);
-        $hulls = $this->hullsFromRows($this->rowsForCharacters($accountCharacters, $includeSupercaps), $includeSupercaps);
         $accountKeys = $matchedCharacters
             ->map(fn (CharacterInfo $character) => $this->mainCharacterKey($character))
             ->filter()
             ->unique()
+            ->values();
+        $matchedHulls = collect($hulls)
+            ->filter(fn (array $hull) => $accountKeys->contains((string) ($hull['main_character_key'] ?? '')))
+            ->sortBy([
+                ['main_character_name', 'asc'],
+                ['character_name', 'asc'],
+                ['group_name', 'asc'],
+                ['type_name', 'asc'],
+            ])
             ->values();
 
         return [
@@ -89,8 +101,40 @@ class CapitalPilotDashboard
                 ->reject(fn ($name) => $matchedNames->has(mb_strtolower($name)))
                 ->values()
                 ->all(),
-            'hulls' => $hulls->values()->all(),
+            'hulls' => $matchedHulls->all(),
         ];
+    }
+
+    public function accountHulls(bool $includeSupercaps = true): Collection
+    {
+        $requirements = $this->catalog->requirementsByShipType($includeSupercaps);
+        $shipTypeIds = $requirements->keys()->all();
+
+        if ($requirements->isEmpty()) {
+            return collect();
+        }
+
+        $characterIds = CharacterAsset::query()
+            ->whereIn('type_id', $shipTypeIds)
+            ->pluck('character_id')
+            ->merge(CharacterShip::query()
+                ->whereIn('ship_type_id', $shipTypeIds)
+                ->pluck('character_id'))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($characterIds->isEmpty()) {
+            return collect();
+        }
+
+        $characters = CharacterInfo::query()
+            ->with('affiliation.corporation', 'affiliation.alliance', 'user.main_character')
+            ->whereIn('character_id', $characterIds->all())
+            ->orderBy('name')
+            ->get(['character_id', 'name']);
+
+        return $this->hullsFromRows($this->rowsForCharacters($characters, $includeSupercaps), $includeSupercaps);
     }
 
     public function summary(bool $includeSupercaps = true): array
