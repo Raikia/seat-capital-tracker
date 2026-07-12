@@ -48,7 +48,7 @@ class CapitalPilotDashboardTest extends TestCase
         $this->assertSame(['Out Of Corp Capital Alt'], collect($result['hulls'])->pluck('character_name')->all());
     }
 
-    public function test_dashboard_snapshot_refresh_caches_dashboard_and_fleet_helper_hulls(): void
+    public function test_dashboard_snapshot_refresh_caches_only_dashboard_rows(): void
     {
         $this->seedCapitalDashboardFixtures();
         CapitalTrackerSetting::setBool(CapitalTrackerSetting::INCLUDE_ASSOCIATED_ALTS, true);
@@ -65,10 +65,11 @@ class CapitalPilotDashboardTest extends TestCase
             'Out Of Corp Capital Alt',
             'Tracked Capital Pilot',
         ], $data['hulls']->pluck('character_name')->sort()->values()->all());
+        $this->assertArrayNotHasKey('doctrine_options', $data['hulls']->first()['doctrine_match']);
+        $this->assertArrayNotHasKey('diff', $data['hulls']->first()['doctrine_match']);
+        $this->assertArrayNotHasKey('fit_items', $data['hulls']->first());
 
-        $fleetHelper = app(CapitalTrackerSnapshotRepository::class)->fleetHelper(['Tracked Subcap Main'], true);
-
-        $this->assertSame(['Out Of Corp Capital Alt'], collect($fleetHelper['hulls'])->pluck('character_name')->all());
+        $this->assertArrayNotHasKey('account_hulls', $snapshot->payload['with_supercaps']);
     }
 
     private function seedCapitalDashboardFixtures(): void

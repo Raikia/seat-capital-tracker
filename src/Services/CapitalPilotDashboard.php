@@ -137,6 +137,39 @@ class CapitalPilotDashboard
         return $this->hullsFromRows($this->rowsForCharacters($characters, $includeSupercaps), $includeSupercaps);
     }
 
+    public function hullByIdentity(array $identity, bool $includeSupercaps = true): ?array
+    {
+        $characterId = (int) ($identity['character_id'] ?? 0);
+        $itemId = filled($identity['item_id'] ?? null) ? (int) $identity['item_id'] : null;
+        $source = (string) ($identity['source'] ?? '');
+        $typeId = filled($identity['type_id'] ?? null) ? (int) $identity['type_id'] : null;
+
+        if ($characterId <= 0) {
+            return null;
+        }
+
+        return $this->accountHulls($includeSupercaps)
+            ->first(function (array $hull) use ($characterId, $itemId, $source, $typeId) {
+                if ((int) ($hull['character_id'] ?? 0) !== $characterId) {
+                    return false;
+                }
+
+                if ($itemId !== null && (int) ($hull['item_id'] ?? 0) !== $itemId) {
+                    return false;
+                }
+
+                if ($source !== '' && (string) ($hull['source'] ?? '') !== $source) {
+                    return false;
+                }
+
+                if ($typeId !== null && (int) ($hull['type_id'] ?? 0) !== $typeId) {
+                    return false;
+                }
+
+                return true;
+            });
+    }
+
     public function summary(bool $includeSupercaps = true): array
     {
         $rows = $this->buildRows($includeSupercaps);

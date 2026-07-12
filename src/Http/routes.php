@@ -13,6 +13,14 @@ Route::group([
         'as' => 'capital-tracker.fleet-helper',
         'uses' => 'CapitalTrackerController@fleetHelper',
     ]);
+    Route::post('/compare-fit', [
+        'as' => 'capital-tracker.compare-fit',
+        'uses' => 'CapitalTrackerController@compareFit',
+    ]);
+    Route::post('/fit', [
+        'as' => 'capital-tracker.fit',
+        'uses' => 'CapitalTrackerController@showFit',
+    ]);
 
     Route::group(['middleware' => 'can:seat-capital-tracker.settings'], function () {
         Route::post('/refresh', [

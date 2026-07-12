@@ -97,17 +97,11 @@ class CapitalTrackerSnapshotRepository
         ];
     }
 
-    public function fleetHelper(array $names, bool $includeSupercaps): ?array
+    public function compactFleetHelperResult(array $result): array
     {
-        $snapshot = $this->current();
-        $payload = $snapshot?->payload;
-        $key = $includeSupercaps ? 'with_supercaps' : 'without_supercaps';
+        $result['hulls'] = $this->compactHulls($result['hulls'] ?? []);
 
-        if (!is_array($payload) || !isset($payload[$key]['account_hulls'])) {
-            return null;
-        }
-
-        return $this->dashboard->fleetHelperFromHulls($names, $payload[$key]['account_hulls']);
+        return $result;
     }
 
     public function status(?CapitalTrackerSnapshot $snapshot = null): array
@@ -136,12 +130,74 @@ class CapitalTrackerSnapshotRepository
         $request = new Request();
 
         return [
-            'pilots' => $this->dashboard->pilots($request, $includeSupercaps)->values()->all(),
-            'hulls' => $this->dashboard->hulls($request, $includeSupercaps)->values()->all(),
+            'pilots' => $this->compactPilots($this->dashboard->pilots($request, $includeSupercaps)),
+            'hulls' => $this->compactHulls($this->dashboard->hulls($request, $includeSupercaps)),
             'summary' => $this->dashboard->summary($includeSupercaps),
             'freshness' => $this->dashboard->freshness(),
             'ship_groups' => $this->catalog->groupColumns($includeSupercaps),
-            'account_hulls' => $this->dashboard->accountHulls($includeSupercaps)->values()->all(),
+        ];
+    }
+
+    private function compactPilots(iterable $pilots): array
+    {
+        return collect($pilots)
+            ->map(function (array $pilot) {
+                $pilot['assets'] = collect($pilot['assets'] ?? [])
+                    ->map(fn (array $asset) => $this->compactAsset($asset))
+                    ->values()
+                    ->all();
+                $pilot['assets_by_group'] = collect($pilot['assets_by_group'] ?? [])
+                    ->map(fn (array $assets) => collect($assets)
+                        ->map(fn (array $asset) => $this->compactAsset($asset))
+                        ->values()
+                        ->all())
+                    ->all();
+                $pilot['readiness_by_group'] = collect($pilot['readiness_by_group'] ?? [])
+                    ->map(function (array $readiness) {
+                        $readiness['assets'] = collect($readiness['assets'] ?? [])
+                            ->map(fn (array $asset) => $this->compactAsset($asset))
+                            ->values()
+                            ->all();
+
+                        return $readiness;
+                    })
+                    ->all();
+
+                return $pilot;
+            })
+            ->values()
+            ->all();
+    }
+
+    private function compactHulls(iterable $hulls): array
+    {
+        return collect($hulls)
+            ->map(function (array $hull) {
+                $hull['doctrine_match'] = $this->compactDoctrineMatch($hull['doctrine_match'] ?? []);
+                unset($hull['fit_items']);
+
+                return $hull;
+            })
+            ->values()
+            ->all();
+    }
+
+    private function compactAsset(array $asset): array
+    {
+        unset($asset['fit_items'], $asset['doctrine_match']);
+
+        return $asset;
+    }
+
+    private function compactDoctrineMatch(array $match): array
+    {
+        return [
+            'has_doctrine' => (bool) ($match['has_doctrine'] ?? false),
+            'matched' => (bool) ($match['matched'] ?? false),
+            'name' => $match['name'] ?? 'No Doctrine',
+            'percent' => (int) ($match['percent'] ?? 0),
+            'doctrine_id' => $match['doctrine_id'] ?? null,
+            'doctrine_name' => $match['doctrine_name'] ?? $match['name'] ?? null,
         ];
     }
 

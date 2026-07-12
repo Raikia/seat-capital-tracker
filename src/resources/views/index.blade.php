@@ -646,24 +646,32 @@
                             </td>
                             <td class="text-right text-nowrap">
                                 <?php
+                                    $hullLookupPayload = [
+                                        'character_id' => $hull['character_id'],
+                                        'item_id' => $hull['item_id'] ?? null,
+                                        'source' => $hull['source'] ?? null,
+                                        'type_id' => $hull['type_id'],
+                                    ];
                                     $fitPayload = [
                                         'ship_type_id' => $hull['type_id'],
                                         'ship_type_name' => $hull['type_name'],
                                         'fitting_name' => $hull['name'] ?: $hull['type_name'],
-                                        'items' => $hull['fit_items'] ?? [],
+                                        'items' => [],
+                                        'lookup' => $hullLookupPayload,
                                     ];
                                     $comparePayload = [
                                         'ship_type_name' => $hull['type_name'],
                                         'ship_name' => $hull['name'] ?: $hull['type_name'],
                                         'doctrine_name' => $match['doctrine_name'] ?? $match['name'] ?? 'Doctrine',
                                         'percent' => $match['percent'] ?? 0,
-                                        'doctrine_fit' => $match['doctrine_fit'] ?? null,
-                                        'doctrine_options' => $match['doctrine_options'] ?? [],
+                                        'doctrine_fit' => null,
+                                        'doctrine_options' => [],
                                         'current_fit' => $fitPayload,
-                                        'diff' => $match['diff'] ?? [],
+                                        'diff' => [],
+                                        'lookup' => $hullLookupPayload,
                                     ];
                                 ?>
-                                @if(count($match['doctrine_options'] ?? []) > 0 || ($match['has_doctrine'] ?? false))
+                                @if($match['has_doctrine'] ?? false)
                                     <button
                                         type="button"
                                         class="btn btn-default btn-xs capital-tracker-compare-fit"
@@ -1553,6 +1561,37 @@
                 return rows;
             }
 
+            function filteredDoctrineDiffRowsAsync(key) {
+                var compares = [];
+
+                $.each(filteredHullNodes(), function (index, node) {
+                    var compare = compareFromHullNode(node);
+
+                    if (compare) {
+                        compares.push(compare);
+                    }
+                });
+
+                return Promise.all(compares.map(function (compare) {
+                    return Promise.resolve(hydrateComparePayload(compare));
+                })).then(function (hydratedCompares) {
+                    var rows = [];
+
+                    hydratedCompares.forEach(function (compare) {
+                        var selected = selectedDoctrine(compare);
+                        var diff = selected ? (selected.diff || {}) : {};
+
+                        if (!selected) {
+                            return;
+                        }
+
+                        rows = rows.concat(key === 'mismatched' ? combineMismatchRows(diff) : (diff[key] || []));
+                    });
+
+                    return rows;
+                });
+            }
+
             function updatePilotRollup() {
                 var pilots = {};
 
@@ -1822,12 +1861,22 @@
                 return '<span class="badge badge-secondary">Not Doctrine - ' + escapeHtml(match.percent || 0) + '%</span>';
             }
 
+            function hullLookupPayload(hull) {
+                return {
+                    character_id: hull.character_id,
+                    item_id: hull.item_id || null,
+                    source: hull.source || null,
+                    type_id: hull.type_id || null
+                };
+            }
+
             function fleetFitPayload(hull) {
                 return {
                     ship_type_id: hull.type_id,
                     ship_type_name: hull.type_name,
                     fitting_name: hull.name || hull.type_name,
-                    items: hull.fit_items || []
+                    items: [],
+                    lookup: hullLookupPayload(hull)
                 };
             }
 
@@ -1839,10 +1888,11 @@
                     ship_name: hull.name || hull.type_name,
                     doctrine_name: match.doctrine_name || match.name || 'Doctrine',
                     percent: match.percent || 0,
-                    doctrine_fit: match.doctrine_fit || null,
-                    doctrine_options: match.doctrine_options || [],
+                    doctrine_fit: null,
+                    doctrine_options: [],
                     current_fit: fitPayload,
-                    diff: match.diff || {}
+                    diff: {},
+                    lookup: hullLookupPayload(hull)
                 };
             }
 
@@ -2462,6 +2512,66 @@
                 return html;
             }
 
+            function showCompareModal(compare) {
+                var options = doctrineOptions(compare);
+
+                compare.selected_doctrine_id = options[0] ? options[0].doctrine_id : null;
+
+                $('#capital-tracker-compare-modal').data('compare', compare);
+                $('#capital-tracker-compare-modal-title').text((compare.ship_type_name || 'Ship') + ' Doctrine Comparison');
+                $('.capital-tracker-compare-body').html(renderCompareModal(compare));
+                $('#capital-tracker-compare-modal').addClass('capital-tracker-stacked-modal');
+
+                if ($('#capital-tracker-compare-modal').hasClass('show')) {
+                    initializeCompareTables();
+                } else {
+                    $('#capital-tracker-compare-modal').one('shown.bs.modal', initializeCompareTables).modal('show');
+                }
+            }
+
+            function hydrateComparePayload(compare) {
+                var lookup = compare.lookup || (compare.current_fit ? compare.current_fit.lookup : null);
+
+                if (!lookup && (!compare.current_fit || !compare.current_fit.ship_type_id)) {
+                    return $.Deferred().resolve(compare).promise();
+                }
+
+                return $.ajax({
+                    method: 'POST',
+                    url: '{{ route('capital-tracker.compare-fit') }}',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        ship_type_name: compare.ship_type_name || '',
+                        ship_name: compare.ship_name || '',
+                        lookup: lookup || null,
+                        current_fit: compare.current_fit || null
+                    }
+                }).then(function (response) {
+                    return response.compare || compare;
+                }, function () {
+                    return compare;
+                });
+            }
+
+            function hydrateFitPayload(fit) {
+                if (!fit || !fit.lookup || (fit.items && fit.items.length)) {
+                    return $.Deferred().resolve(fit || {}).promise();
+                }
+
+                return $.ajax({
+                    method: 'POST',
+                    url: '{{ route('capital-tracker.fit') }}',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        lookup: fit.lookup
+                    }
+                }).then(function (response) {
+                    return response.fit || fit;
+                }, function () {
+                    return fit;
+                });
+            }
+
             function downloadText(filename, text) {
                 var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
                 var url = URL.createObjectURL(blob);
@@ -2578,31 +2688,33 @@
                 }
 
                 $('#capital-tracker-fit-modal-title').text((fit.ship_type_name || 'Ship') + ' Fit');
-
-                if (typeof window.marketSeedingFitPanel === 'function') {
-                    $('.capital-tracker-fit-modal-body').html(window.marketSeedingFitPanel(fit, {}));
-                    if (!fit.items || !fit.items.length) {
-                        $('.capital-tracker-fit-modal-body .market-seeding-fit-slots').append(
-                            '<div class="small text-muted mt-2 text-left">No fitted modules, drones, or cargo were found under this ship in SeAT assets.</div>'
-                        );
-                    }
-                } else {
-                    $('.capital-tracker-fit-modal-body').html('<div class="text-center text-muted">The fitting viewer could not be loaded.</div>');
-                }
-
+                $('.capital-tracker-fit-modal-body').html('<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin"></i> Loading current fit...</div>');
                 $('#capital-tracker-fit-modal').addClass('capital-tracker-stacked-modal').modal('show');
+
+                hydrateFitPayload(fit).then(function (loadedFit) {
+                    $('#capital-tracker-fit-modal-title').text((loadedFit.ship_type_name || fit.ship_type_name || 'Ship') + ' Fit');
+
+                    if (typeof window.marketSeedingFitPanel === 'function') {
+                        $('.capital-tracker-fit-modal-body').html(window.marketSeedingFitPanel(loadedFit, {}));
+                        if (!loadedFit.items || !loadedFit.items.length) {
+                            $('.capital-tracker-fit-modal-body .market-seeding-fit-slots').append(
+                                '<div class="small text-muted mt-2 text-left">No fitted modules, drones, or cargo were found under this ship in SeAT assets.</div>'
+                            );
+                        }
+                    } else {
+                        $('.capital-tracker-fit-modal-body').html('<div class="text-center text-muted">The fitting viewer could not be loaded.</div>');
+                    }
+                });
             });
 
             $(document).on('click', '.capital-tracker-compare-fit', function () {
                 var compare = dataJson($(this), 'compare', {}) || {};
-                var options = doctrineOptions(compare);
 
-                compare.selected_doctrine_id = options[0] ? options[0].doctrine_id : null;
-
-                $('#capital-tracker-compare-modal').data('compare', compare);
                 $('#capital-tracker-compare-modal-title').text((compare.ship_type_name || 'Ship') + ' Doctrine Comparison');
-                $('.capital-tracker-compare-body').html(renderCompareModal(compare));
-                $('#capital-tracker-compare-modal').addClass('capital-tracker-stacked-modal').one('shown.bs.modal', initializeCompareTables).modal('show');
+                $('.capital-tracker-compare-body').html('<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin"></i> Loading doctrine comparison...</div>');
+                $('#capital-tracker-compare-modal').addClass('capital-tracker-stacked-modal').modal('show');
+
+                hydrateComparePayload(compare).then(showCompareModal);
             });
 
             $('#capital-tracker-fit-modal, #capital-tracker-compare-modal').on('hidden.bs.modal', function () {
@@ -2639,14 +2751,23 @@
             });
 
             $(document).on('click', '.capital-tracker-export-aggregate', function () {
+                var $button = $(this);
                 var key = $(this).data('aggregate-key');
-                var text = aggregateMultiBuyText(filteredDoctrineDiffRows(key));
+                var originalHtml = $button.html();
 
-                if (!text) {
-                    return;
-                }
+                $button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Exporting...');
 
-                downloadText('capital-tracker-' + key + '-multibuy.txt', text + "\n");
+                filteredDoctrineDiffRowsAsync(key).then(function (rows) {
+                    var text = aggregateMultiBuyText(rows);
+
+                    if (text) {
+                        downloadText('capital-tracker-' + key + '-multibuy.txt', text + "\n");
+                    }
+                }).catch(function () {
+                    // Keep the click quiet; the modal compare button can still be used for a single hull.
+                }).finally(function () {
+                    $button.prop('disabled', false).html(originalHtml);
+                });
             });
         });
     </script>
