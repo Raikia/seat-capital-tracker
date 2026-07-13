@@ -27,7 +27,7 @@ class CapitalTrackerController extends Controller
         return view('seat-capital-tracker::index', compact('pilots', 'hulls', 'summary', 'freshness', 'shipGroups', 'class', 'ownership', 'canSeeSupercaps', 'snapshotStatus'));
     }
 
-    public function fleetHelper(Request $request, CapitalPilotDashboard $dashboard, CapitalTrackerSnapshotRepository $snapshots)
+    public function fleetHelper(Request $request, CapitalTrackerSnapshotRepository $snapshots)
     {
         $data = $request->validate([
             'characters' => 'required|array',
@@ -36,7 +36,7 @@ class CapitalTrackerController extends Controller
         $canSeeSupercaps = auth()->user()->can('seat-capital-tracker.see_supercaps');
 
         return response()->json($snapshots->compactFleetHelperResult(
-            $dashboard->fleetHelper($data['characters'], $canSeeSupercaps)
+            $snapshots->fleetHelper($data['characters'], $canSeeSupercaps)
         ));
     }
 

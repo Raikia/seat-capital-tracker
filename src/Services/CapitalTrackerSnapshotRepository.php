@@ -97,6 +97,36 @@ class CapitalTrackerSnapshotRepository
         ];
     }
 
+    public function fleetHelper(array $names, bool $includeSupercaps): array
+    {
+        $snapshot = $this->current();
+        $payload = $snapshot?->payload;
+        $key = $includeSupercaps ? 'with_supercaps' : 'without_supercaps';
+
+        if (!is_array($payload) || !isset($payload[$key])) {
+            $this->dispatchRefresh();
+
+            $result = $this->dashboard->fleetHelperFromHulls($names, collect());
+            $result['snapshot_ready'] = false;
+            $result['snapshot_completed_at'] = null;
+
+            return $result;
+        }
+
+        if (!array_key_exists('fleet_hulls', $payload[$key])) {
+            $this->dispatchRefresh();
+        }
+
+        $result = $this->dashboard->fleetHelperFromHulls(
+            $names,
+            collect($payload[$key]['fleet_hulls'] ?? $payload[$key]['hulls'] ?? [])
+        );
+        $result['snapshot_ready'] = array_key_exists('fleet_hulls', $payload[$key]);
+        $result['snapshot_completed_at'] = $snapshot?->completed_at?->toIso8601String();
+
+        return $result;
+    }
+
     public function compactFleetHelperResult(array $result): array
     {
         $result['hulls'] = $this->compactHulls($result['hulls'] ?? []);
@@ -132,6 +162,7 @@ class CapitalTrackerSnapshotRepository
         return [
             'pilots' => $this->compactPilots($this->dashboard->pilots($request, $includeSupercaps)),
             'hulls' => $this->compactHulls($this->dashboard->hulls($request, $includeSupercaps)),
+            'fleet_hulls' => $this->compactHulls($this->dashboard->accountHulls($includeSupercaps)),
             'summary' => $this->dashboard->summary($includeSupercaps),
             'freshness' => $this->dashboard->freshness(),
             'ship_groups' => $this->catalog->groupColumns($includeSupercaps),

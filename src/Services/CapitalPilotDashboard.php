@@ -5,6 +5,7 @@ namespace Raikia\SeatCapitalTracker\Services;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Raikia\SeatCapitalTracker\Models\CapitalTrackerSetting;
 use Raikia\SeatCapitalTracker\Models\TrackedEntity;
 use Seat\Eveapi\Models\Assets\CharacterAsset;
@@ -22,6 +23,7 @@ class CapitalPilotDashboard
     private EveAssetFlagMapper $flagMapper;
     private array $rowsCache = [];
     private array $solarSystemNameCache = [];
+    private array $solarSystemRegionNameCache = [];
     private array $stationSystemIdCache = [];
 
     public function __construct(CapitalShipCatalog $catalog, DoctrineFitMatcher $doctrineMatcher, EveAssetFlagMapper $flagMapper)
@@ -318,12 +320,14 @@ class CapitalPilotDashboard
                     return $this->formatAsset($asset, $contentsByCharacterAndShip->get($asset->character_id . ':' . $asset->item_id, collect()));
                 })
                 ->values();
-            $currentLocation = $this->formatCharacterLocation($locations->get($character->character_id));
-            $currentLocationSystem = $this->formatCharacterLocationSystem($locations->get($character->character_id));
+            $location = $locations->get($character->character_id);
+            $currentLocation = $this->formatCharacterLocation($location);
+            $currentLocationSystem = $this->formatCharacterLocationSystem($location);
+            $currentLocationRegion = $this->formatCharacterLocationRegion($location);
             $currentShip = $shipsByCharacter->get($character->character_id);
 
             if ($currentShip) {
-                $currentShipAsset = $this->formatCurrentShip($currentShip, $currentLocation, $currentLocationSystem, $contentsByCharacterAndShip->get($currentShip->character_id . ':' . $currentShip->ship_item_id, collect()));
+                $currentShipAsset = $this->formatCurrentShip($currentShip, $currentLocation, $currentLocationSystem, $currentLocationRegion, $contentsByCharacterAndShip->get($currentShip->character_id . ':' . $currentShip->ship_item_id, collect()));
                 $assets = $assets
                     ->reject(fn (array $asset) => $asset['item_id'] !== null && $asset['item_id'] === $currentShipAsset['item_id'])
                     ->prepend($currentShipAsset)
@@ -519,6 +523,7 @@ class CapitalPilotDashboard
             'group_name' => optional(optional($asset->type)->group)->groupName,
             'location' => $this->formatAssetLocation($asset),
             'location_system' => $this->formatAssetLocationSystem($asset),
+            'location_region' => $this->formatAssetLocationRegion($asset),
             'location_flag' => $asset->location_flag,
             'name' => $asset->name,
             'source' => 'asset',
@@ -526,7 +531,7 @@ class CapitalPilotDashboard
         ];
     }
 
-    private function formatCurrentShip(CharacterShip $ship, ?string $currentLocation, ?string $currentLocationSystem, Collection $contents): array
+    private function formatCurrentShip(CharacterShip $ship, ?string $currentLocation, ?string $currentLocationSystem, ?string $currentLocationRegion, Collection $contents): array
     {
         return [
             'item_id' => $ship->ship_item_id,
@@ -536,6 +541,7 @@ class CapitalPilotDashboard
             'group_name' => optional(optional($ship->type)->group)->groupName,
             'location' => $currentLocation ?: 'Current location unknown',
             'location_system' => $currentLocationSystem,
+            'location_region' => $currentLocationRegion,
             'location_flag' => 'Current Ship',
             'name' => $ship->ship_name,
             'source' => 'current_ship',
@@ -687,6 +693,25 @@ class CapitalPilotDashboard
         return filled($asset->map_name) && $asset->map_name !== 'Unknown' ? $asset->map_name : null;
     }
 
+    private function formatAssetLocationRegion(CharacterAsset $asset): ?string
+    {
+        if (filled(optional($asset->structure)->solar_system_id)) {
+            return $this->solarSystemRegionName((int) $asset->structure->solar_system_id);
+        }
+
+        $stationSystemId = $this->stationSystemId((int) $asset->location_id);
+
+        if (filled($stationSystemId)) {
+            return $this->solarSystemRegionName((int) $stationSystemId);
+        }
+
+        if ($asset->location_type === 'solar_system') {
+            return $this->solarSystemRegionName((int) $asset->location_id);
+        }
+
+        return null;
+    }
+
     private function formatCharacterLocation(?CharacterLocation $location): ?string
     {
         if (!$location) {
@@ -717,6 +742,15 @@ class CapitalPilotDashboard
         return $this->solarSystemName((int) $location->solar_system_id);
     }
 
+    private function formatCharacterLocationRegion(?CharacterLocation $location): ?string
+    {
+        if (!$location || !$location->solar_system_id) {
+            return null;
+        }
+
+        return $this->solarSystemRegionName((int) $location->solar_system_id);
+    }
+
     private function solarSystemName(int $systemId): ?string
     {
         if ($systemId <= 0) {
@@ -728,6 +762,23 @@ class CapitalPilotDashboard
         }
 
         return $this->solarSystemNameCache[$systemId];
+    }
+
+    private function solarSystemRegionName(int $systemId): ?string
+    {
+        if ($systemId <= 0) {
+            return null;
+        }
+
+        if (!array_key_exists($systemId, $this->solarSystemRegionNameCache)) {
+            $system = SolarSystem::query()->find($systemId);
+
+            $this->solarSystemRegionNameCache[$systemId] = $system
+                ? DB::table('regions')->where('region_id', $system->region_id)->value('name')
+                : null;
+        }
+
+        return $this->solarSystemRegionNameCache[$systemId];
     }
 
     private function stationSystemId(int $stationId): ?int

@@ -70,6 +70,33 @@ class CapitalPilotDashboardTest extends TestCase
         $this->assertArrayNotHasKey('fit_items', $data['hulls']->first());
 
         $this->assertArrayNotHasKey('account_hulls', $snapshot->payload['with_supercaps']);
+        $this->assertArrayHasKey('fleet_hulls', $snapshot->payload['with_supercaps']);
+        $this->assertSame([
+            'Out Of Corp Capital Alt',
+            'Tracked Capital Pilot',
+        ], collect($snapshot->payload['with_supercaps']['fleet_hulls'])->pluck('character_name')->sort()->values()->all());
+        $this->assertArrayNotHasKey('fit_items', $snapshot->payload['with_supercaps']['fleet_hulls'][0]);
+    }
+
+    public function test_fleet_helper_uses_cached_snapshot_fleet_hulls(): void
+    {
+        $this->seedCapitalDashboardFixtures();
+        CapitalTrackerSetting::setBool(CapitalTrackerSetting::INCLUDE_ASSOCIATED_ALTS, false);
+
+        app(CapitalTrackerSnapshotRepository::class)->refresh();
+
+        DB::table('character_assets')
+            ->where('item_id', 20001)
+            ->delete();
+
+        $result = app(CapitalTrackerSnapshotRepository::class)->fleetHelper([
+            'Tracked Subcap Main',
+        ], true);
+
+        $this->assertTrue($result['snapshot_ready']);
+        $this->assertSame(1, $result['requested']);
+        $this->assertSame(1, $result['matched']);
+        $this->assertSame(['Out Of Corp Capital Alt'], collect($result['hulls'])->pluck('character_name')->all());
     }
 
     private function seedCapitalDashboardFixtures(): void

@@ -165,6 +165,12 @@ trait CreatesDatabaseSchema
             $table->timestamps();
         });
 
+        Schema::create('regions', function (Blueprint $table) {
+            $table->unsignedBigInteger('region_id')->primary();
+            $table->string('name')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('universe_stations', function (Blueprint $table) {
             $table->unsignedBigInteger('station_id')->primary();
             $table->string('name')->nullable();
@@ -247,6 +253,10 @@ trait CreatesDatabaseSchema
         \DB::table('solar_systems')->insert([
             ['system_id' => 30000142, 'constellation_id' => 1, 'region_id' => 1, 'name' => 'Jita', 'security' => 0.9],
         ]);
+
+        \DB::table('regions')->insert([
+            ['region_id' => 1, 'name' => 'The Forge'],
+        ]);
     }
 
     protected function seedType(int $typeId, string $typeName, int $groupId): void
@@ -281,6 +291,7 @@ trait CreatesDatabaseSchema
             'universe_structures',
             'universe_stations',
             'solar_systems',
+            'regions',
             'universe_names',
             'character_ships',
             'character_locations',

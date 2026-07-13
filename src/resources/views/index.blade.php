@@ -188,8 +188,12 @@
             display: none;
         }
 
+        .capital-tracker-fleet-helper-dialog {
+            max-width: min(1600px, calc(100% - 2rem));
+        }
+
         .capital-tracker-fleet-helper-textarea {
-            min-height: 220px;
+            min-height: 150px;
         }
 
         .capital-tracker-fleet-summary-grid,
@@ -218,24 +222,90 @@
             margin-bottom: 1.25rem;
         }
 
-        .capital-tracker-fleet-option-list {
+        .capital-tracker-fleet-filter-bar {
+            display: grid;
+            gap: .75rem;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            margin-bottom: 1rem;
+        }
+
+        .capital-tracker-fleet-main-card {
+            background: rgba(0, 0, 0, .16);
+            border: 1px solid rgba(255, 255, 255, .28);
+            border-left: 5px solid rgba(34, 211, 238, .78);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, .18), inset 0 0 0 1px rgba(0, 0, 0, .22);
+            margin-bottom: 1.15rem;
+            overflow: hidden;
+        }
+
+        .capital-tracker-fleet-main-header {
+            align-items: center;
+            background: rgba(34, 211, 238, .08);
+            border: 0;
+            border-bottom: 1px solid rgba(255, 255, 255, .24);
+            color: inherit;
+            cursor: pointer;
             display: flex;
-            flex-wrap: wrap;
-            gap: .35rem;
+            justify-content: space-between;
+            padding: .9rem 1rem;
+            width: 100%;
+            text-align: left;
+        }
+
+        .capital-tracker-fleet-main-header:hover,
+        .capital-tracker-fleet-main-header:focus {
+            background: rgba(34, 211, 238, .12);
+            outline: none;
+        }
+
+        .capital-tracker-fleet-character-row {
+            background: rgba(255, 255, 255, .035);
+            border-top: 1px solid rgba(255, 255, 255, .18);
+            display: grid;
+            gap: .75rem;
+            grid-template-columns: minmax(210px, 280px) 1fr;
+            padding: .85rem 1rem;
+        }
+
+        .capital-tracker-fleet-character-row:first-child {
+            border-top: 0;
+        }
+
+        .capital-tracker-fleet-character-row + .capital-tracker-fleet-character-row {
+            box-shadow: inset 0 1px 0 rgba(0, 0, 0, .25);
+        }
+
+        .capital-tracker-fleet-character-row.is-ignored {
+            opacity: .72;
+        }
+
+        .capital-tracker-fleet-character-meta {
+            align-items: flex-start;
+            display: flex;
+            gap: .5rem;
+            justify-content: space-between;
+        }
+
+        .capital-tracker-fleet-option-grid {
+            display: grid;
+            gap: .5rem;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
         }
 
         .capital-tracker-fleet-option-pill {
-            background: transparent;
-            border: 1px solid rgba(255, 255, 255, .14);
+            background: rgba(255, 255, 255, .045);
+            border: 1px solid rgba(255, 255, 255, .22);
             color: inherit;
             cursor: pointer;
-            display: inline-block;
-            padding: .35rem .5rem;
+            min-height: 92px;
+            padding: .65rem .75rem;
             text-align: left;
+            width: 100%;
         }
 
         .capital-tracker-fleet-option-pill:hover,
         .capital-tracker-fleet-option-pill:focus {
+            background: rgba(255, 255, 255, .085);
             border-color: rgba(34, 211, 238, .65);
             outline: none;
         }
@@ -251,6 +321,50 @@
             flex-wrap: wrap;
             gap: .35rem;
             margin-bottom: 1.25rem;
+        }
+
+        .capital-tracker-fleet-options-shell {
+            border: 1px solid rgba(255, 255, 255, .2);
+            margin-bottom: 1.5rem;
+        }
+
+        .capital-tracker-fleet-options-header {
+            align-items: center;
+            background: rgba(255, 255, 255, .07);
+            border: 0;
+            color: inherit;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            padding: .85rem 1rem;
+            text-align: left;
+            width: 100%;
+        }
+
+        .capital-tracker-fleet-options-header:hover,
+        .capital-tracker-fleet-options-header:focus {
+            background: rgba(255, 255, 255, .11);
+            outline: none;
+        }
+
+        .capital-tracker-fleet-options-body {
+            border-top: 1px solid rgba(255, 255, 255, .18);
+            padding: 1rem;
+        }
+
+        .capital-tracker-fleet-ignored-note {
+            align-items: center;
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            justify-content: space-between;
+            min-height: 64px;
+        }
+
+        @media (max-width: 767.98px) {
+            .capital-tracker-fleet-character-row {
+                grid-template-columns: 1fr;
+            }
         }
 
         .capital-tracker-stacked-modal {
@@ -827,7 +941,7 @@
     </div>
 
     <div class="modal fade" id="capital-tracker-fleet-helper-modal" tabindex="-1" role="dialog" aria-labelledby="capital-tracker-fleet-helper-modal-title" aria-hidden="true">
-        <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-dialog modal-xl capital-tracker-fleet-helper-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="capital-tracker-fleet-helper-modal-title">Fleet Helper</h5>
@@ -852,32 +966,58 @@
                     <div class="capital-tracker-fleet-helper-results">
                         <div class="alert alert-warning capital-tracker-fleet-helper-unmatched" style="display: none;"></div>
 
+                        <div class="capital-tracker-fleet-filter-bar">
+                            <div class="form-group mb-0">
+                                <label for="capital-tracker-fleet-region-filter">Region</label>
+                                <select id="capital-tracker-fleet-region-filter" class="form-control">
+                                    <option value="">All regions</option>
+                                </select>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label for="capital-tracker-fleet-system-filter">System</label>
+                                <select id="capital-tracker-fleet-system-filter" class="form-control">
+                                    <option value="">All systems</option>
+                                </select>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label for="capital-tracker-fleet-text-filter">Search</label>
+                                <input type="search" id="capital-tracker-fleet-text-filter" class="form-control" placeholder="Pilot, hull, doctrine, location">
+                            </div>
+                        </div>
+
                         <h5>Fleet Doctrine Summary</h5>
                         <div class="capital-tracker-fleet-summary-grid"></div>
                         <div class="capital-tracker-fleet-summary-breakdown"></div>
 
-                        <div class="d-flex justify-content-between align-items-center flex-wrap">
-                            <h5>Pilot Options</h5>
-                            <button type="button" class="btn btn-default btn-xs mb-2" id="capital-tracker-copy-selected-capitals" disabled>
-                                <i class="fas fa-copy"></i> Copy Selected
+                        <div class="capital-tracker-fleet-options-shell rounded">
+                            <button
+                                type="button"
+                                class="capital-tracker-fleet-options-header"
+                                data-toggle="collapse"
+                                data-target="#capital-tracker-fleet-options-collapse"
+                                aria-expanded="false"
+                                aria-controls="capital-tracker-fleet-options-collapse">
+                                <span>
+                                    <strong>Pilot Options</strong>
+                                    <span class="text-muted ml-2 capital-tracker-fleet-options-count">No pilots loaded</span>
+                                </span>
+                                <span class="text-muted"><i class="fas fa-chevron-down"></i></span>
                             </button>
-                        </div>
-                        <div class="capital-tracker-fleet-selected-summary">
-                            <div class="capital-tracker-fleet-selected-grid"></div>
-                            <div class="capital-tracker-fleet-selected-breakdown"></div>
-                        </div>
-                        <div class="table-responsive mb-4">
-                            <table class="table table-sm table-hover" id="capital-tracker-fleet-options-table">
-                                <thead>
-                                    <tr>
-                                        <th>Main Character</th>
-                                        <th>Character</th>
-                                        <th>Options</th>
-                                        <th class="text-right">Choices</th>
-                                    </tr>
-                                </thead>
-                                <tbody></tbody>
-                            </table>
+                            <div id="capital-tracker-fleet-options-collapse" class="collapse">
+                                <div class="capital-tracker-fleet-options-body">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
+                                        <div class="text-muted">Click one option per pilot to plan selected capitals. Ignore characters that are not available for this fleet.</div>
+                                        <button type="button" class="btn btn-default btn-xs" id="capital-tracker-copy-selected-capitals" disabled>
+                                            <i class="fas fa-copy"></i> Copy Selected
+                                        </button>
+                                    </div>
+                                    <div class="capital-tracker-fleet-selected-summary">
+                                        <div class="capital-tracker-fleet-selected-grid"></div>
+                                        <div class="capital-tracker-fleet-selected-breakdown"></div>
+                                    </div>
+                                    <div class="capital-tracker-fleet-pilot-options"></div>
+                                </div>
+                            </div>
                         </div>
 
                         <h5>Capital Parking</h5>
@@ -885,6 +1025,7 @@
                             <table class="table table-sm table-hover" id="capital-tracker-fleet-parking-table">
                                 <thead>
                                     <tr>
+                                        <th>Region</th>
                                         <th>System</th>
                                         <th>Classes</th>
                                         <th class="text-right">Hulls</th>
@@ -928,7 +1069,9 @@
             var capitalTrackerTables = [];
             var capitalTrackerRollupTables = {};
             var capitalTrackerFleetTables = {};
+            var capitalTrackerFleetHulls = [];
             var capitalTrackerSelectedFleetHulls = {};
+            var capitalTrackerIgnoredFleetCharacters = {};
 
             function initializeCapitalTrackerTable(selector, options) {
                 var $table = $(selector);
@@ -1790,32 +1933,14 @@
                     return;
                 }
 
-                capitalTrackerFleetTables.options = $('#capital-tracker-fleet-options-table').DataTable({
+                capitalTrackerFleetTables.parking = $('#capital-tracker-fleet-parking-table').DataTable({
                     paging: true,
                     pageLength: 10,
                     lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
                     autoWidth: false,
                     order: [[3, 'desc'], [0, 'asc'], [1, 'asc']],
                     columnDefs: [
-                        { className: 'text-right', targets: [3] },
-                        { orderable: false, targets: [2] }
-                    ],
-                    language: {
-                        zeroRecords: 'No pilot options found for this fleet.'
-                    }
-                });
-                $('#capital-tracker-fleet-options-table')
-                    .off('draw.dt.capitalTrackerFleetOptions')
-                    .on('draw.dt.capitalTrackerFleetOptions', updateFleetSelectedOptionState);
-
-                capitalTrackerFleetTables.parking = $('#capital-tracker-fleet-parking-table').DataTable({
-                    paging: true,
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
-                    autoWidth: false,
-                    order: [[2, 'desc'], [0, 'asc']],
-                    columnDefs: [
-                        { className: 'text-right', targets: [2] }
+                        { className: 'text-right', targets: [3] }
                     ],
                     language: {
                         zeroRecords: 'No systems found for this fleet.'
@@ -1835,6 +1960,94 @@
                         zeroRecords: 'No hulls found for this fleet.'
                     }
                 });
+            }
+
+            function fleetFilterValue(selector) {
+                return String($(selector).val() || '').toLowerCase();
+            }
+
+            function populateFleetFilters(hulls) {
+                var currentRegion = $('#capital-tracker-fleet-region-filter').val() || '';
+                var currentSystem = $('#capital-tracker-fleet-system-filter').val() || '';
+                var regions = {};
+                var systems = {};
+
+                hulls.forEach(function (hull) {
+                    if (hull.location_region) {
+                        regions[hull.location_region] = true;
+                    }
+
+                    if (hull.location_system) {
+                        systems[hull.location_system] = true;
+                    }
+                });
+
+                $('#capital-tracker-fleet-region-filter').html(
+                    '<option value="">All regions</option>'
+                    + Object.keys(regions).sort().map(function (region) {
+                        return '<option value="' + escapeHtml(region) + '">' + escapeHtml(region) + '</option>';
+                    }).join('')
+                ).val(regions[currentRegion] ? currentRegion : '');
+
+                $('#capital-tracker-fleet-system-filter').html(
+                    '<option value="">All systems</option>'
+                    + Object.keys(systems).sort().map(function (system) {
+                        return '<option value="' + escapeHtml(system) + '">' + escapeHtml(system) + '</option>';
+                    }).join('')
+                ).val(systems[currentSystem] ? currentSystem : '');
+            }
+
+            function fleetTextMatches(hull, query) {
+                if (!query) {
+                    return true;
+                }
+
+                return [
+                    hull.main_character_name,
+                    hull.character_name,
+                    hull.group_name,
+                    hull.type_name,
+                    hull.name,
+                    hull.location,
+                    hull.location_system,
+                    hull.location_region,
+                    fleetParkingGroup(hull),
+                    (hull.doctrine_match || {}).name,
+                    (hull.doctrine_match || {}).doctrine_name
+                ].join(' ').toLowerCase().indexOf(query) !== -1;
+            }
+
+            function filteredFleetHulls() {
+                var region = fleetFilterValue('#capital-tracker-fleet-region-filter');
+                var system = fleetFilterValue('#capital-tracker-fleet-system-filter');
+                var query = fleetFilterValue('#capital-tracker-fleet-text-filter');
+
+                return capitalTrackerFleetHulls.filter(function (hull) {
+                    if (region && String(hull.location_region || '').toLowerCase() !== region) {
+                        return false;
+                    }
+
+                    if (system && String(hull.location_system || '').toLowerCase() !== system) {
+                        return false;
+                    }
+
+                    return fleetTextMatches(hull, query);
+                });
+            }
+
+            function renderFleetFilteredViews() {
+                var hulls = filteredFleetHulls();
+
+                destroyFleetHelperTable('#capital-tracker-fleet-parking-table');
+                destroyFleetHelperTable('#capital-tracker-fleet-hulls-table');
+
+                renderFleetParking(hulls);
+                renderFleetPilotOptions(hulls);
+                renderFleetHulls(hulls);
+                renderFleetDoctrineSummary(hulls);
+                initializeFleetHelperTables();
+                initializeCapitalTrackerTooltips();
+                updateFleetSelectedOptionState();
             }
 
             function fleetParkingGroup(hull) {
@@ -2045,70 +2258,152 @@
             function fleetOptionPill(hull, characterKey) {
                 var state = fleetDoctrineState(hull);
                 var location = hull.location_system || hull.location || 'Unknown';
+                var region = hull.location_region ? ' / ' + hull.location_region : '';
                 var label = fleetParkingGroup(hull) + ' - ' + (hull.type_name || 'Unknown Hull');
                 var doctrine = fleetDoctrineStateLabel(state);
 
                 return '<button type="button" class="capital-tracker-fleet-option-pill rounded" data-character-key="' + escapeHtml(characterKey) + '" data-hull="' + jsonAttr(hull) + '">'
+                    + '<div class="d-flex justify-content-between align-items-start">'
                     + '<strong>' + escapeHtml(label) + '</strong>'
-                    + '<span class="badge ' + fleetDoctrineStateBadge(state) + ' ml-1">' + escapeHtml(doctrine) + '</span>'
-                    + '<div class="small text-muted">' + escapeHtml(location) + '</div>'
+                    + '<span class="badge ' + fleetDoctrineStateBadge(state) + ' ml-2">' + escapeHtml(doctrine) + '</span>'
+                    + '</div>'
+                    + '<div class="small text-muted mt-1">' + escapeHtml(location + region) + '</div>'
+                    + '<div class="small text-muted">' + escapeHtml(hull.source === 'current_ship' ? 'Current Ship' : 'Asset') + (hull.name ? ' - ' + escapeHtml(hull.name) : '') + '</div>'
                     + '</button>';
             }
 
             function renderFleetPilotOptions(hulls) {
-                var pilots = {};
+                var mains = {};
+                var visibleCharacters = 0;
+                var ignoredCharacters = 0;
+                var totalHulls = 0;
 
                 hulls.forEach(function (hull) {
-                    var key = fleetPilotKey(hull);
+                    var mainKey = String(hull.main_character_key || hull.main_character_id || hull.main_character_name || '-');
+                    var characterKey = fleetPilotKey(hull);
 
-                    if (!key) {
+                    if (!characterKey) {
                         return;
                     }
 
-                    if (!pilots[key]) {
-                        pilots[key] = {
-                            main: hull.main_character_name || hull.main_character_id || '-',
-                            character: hull.character_name || hull.character_id || '-',
+                    if (!mains[mainKey]) {
+                        mains[mainKey] = {
+                            key: mainKey,
+                            name: hull.main_character_name || hull.main_character_id || '-',
+                            characters: {},
+                            hulls: 0
+                        };
+                    }
+
+                    if (!mains[mainKey].characters[characterKey]) {
+                        mains[mainKey].characters[characterKey] = {
+                            key: characterKey,
+                            name: hull.character_name || hull.character_id || '-',
                             hulls: []
                         };
                     }
 
-                    pilots[key].hulls.push(hull);
+                    mains[mainKey].characters[characterKey].hulls.push(hull);
+                    mains[mainKey].hulls += 1;
+                    totalHulls += 1;
                 });
 
-                var rows = Object.values(pilots).sort(function (left, right) {
-                    if (right.hulls.length !== left.hulls.length) {
-                        return right.hulls.length - left.hulls.length;
+                var cards = Object.values(mains).sort(function (left, right) {
+                    if (right.hulls !== left.hulls) {
+                        return right.hulls - left.hulls;
                     }
 
-                    return String(left.main).localeCompare(String(right.main))
-                        || String(left.character).localeCompare(String(right.character));
+                    return String(left.name).localeCompare(String(right.name));
+                }).map(function (main, index) {
+                    var collapseId = 'capital-tracker-fleet-main-' + index;
+                    var characters = Object.values(main.characters).sort(function (left, right) {
+                        if (right.hulls.length !== left.hulls.length) {
+                            return right.hulls.length - left.hulls.length;
+                        }
+
+                        return String(left.name).localeCompare(String(right.name));
+                    });
+                    var selected = characters.filter(function (character) {
+                        return !capitalTrackerIgnoredFleetCharacters[character.key] && !!capitalTrackerSelectedFleetHulls[character.key];
+                    }).length;
+                    var ignored = characters.filter(function (character) {
+                        return !!capitalTrackerIgnoredFleetCharacters[character.key];
+                    }).length;
+                    var body = characters.map(function (character) {
+                        var isIgnored = !!capitalTrackerIgnoredFleetCharacters[character.key];
+                        var options = character.hulls
+                            .sort(function (left, right) {
+                                return String(fleetParkingGroup(left)).localeCompare(String(fleetParkingGroup(right)))
+                                    || String(left.type_name || '').localeCompare(String(right.type_name || ''));
+                            })
+                            .map(function (hull) {
+                                return fleetOptionPill(hull, character.key);
+                            })
+                            .join('');
+
+                        if (isIgnored) {
+                            ignoredCharacters += 1;
+                            return '<div class="capital-tracker-fleet-character-row is-ignored" data-character-key="' + escapeHtml(character.key) + '">'
+                                + '<div class="capital-tracker-fleet-character-meta">'
+                                + '<div>'
+                                + '<strong>' + escapeHtml(character.name) + '</strong>'
+                                + '<div class="small text-muted">' + escapeHtml(character.hulls.length) + ' ' + escapeHtml(pluralizeHull(character.hulls.length)) + ' hidden from options</div>'
+                                + '</div>'
+                                + '</div>'
+                                + '<div class="capital-tracker-fleet-ignored-note">'
+                                + '<span class="text-muted"><i class="fas fa-eye-slash"></i> Ignored for this Fleet Helper run.</span>'
+                                + '<button type="button" class="btn btn-default btn-xs capital-tracker-fleet-restore-character" data-character-key="' + escapeHtml(character.key) + '">'
+                                + '<i class="fas fa-undo"></i> Restore'
+                                + '</button>'
+                                + '</div>'
+                                + '</div>';
+                        }
+
+                        visibleCharacters += 1;
+
+                        return '<div class="capital-tracker-fleet-character-row" data-character-key="' + escapeHtml(character.key) + '">'
+                            + '<div class="capital-tracker-fleet-character-meta">'
+                            + '<div>'
+                            + '<strong>' + escapeHtml(character.name) + '</strong>'
+                            + '<div class="small text-muted">' + escapeHtml(character.hulls.length) + ' ' + escapeHtml(pluralizeHull(character.hulls.length)) + ' available</div>'
+                            + '</div>'
+                            + '<button type="button" class="btn btn-default btn-xs capital-tracker-fleet-ignore-character" data-character-key="' + escapeHtml(character.key) + '" title="Hide this character from pilot options">'
+                            + '<i class="fas fa-eye-slash"></i>'
+                            + '</button>'
+                            + '</div>'
+                            + '<div class="capital-tracker-fleet-option-grid">' + options + '</div>'
+                            + '</div>';
+                    }).join('');
+
+                    return '<div class="capital-tracker-fleet-main-card rounded">'
+                        + '<button type="button" class="capital-tracker-fleet-main-header" data-toggle="collapse" data-target="#' + collapseId + '" aria-expanded="true" aria-controls="' + collapseId + '">'
+                        + '<span><strong>' + escapeHtml(main.name) + '</strong><span class="text-muted ml-2">' + escapeHtml(characters.length) + ' pilots, ' + escapeHtml(main.hulls) + ' ' + escapeHtml(pluralizeHull(main.hulls)) + '</span></span>'
+                        + '<span><span class="badge badge-warning capital-tracker-fleet-main-selected-count">' + escapeHtml(selected) + ' selected</span>'
+                        + (ignored ? ' <span class="badge badge-secondary capital-tracker-fleet-main-ignored-count">' + escapeHtml(ignored) + ' ignored</span>' : '')
+                        + '</span>'
+                        + '</button>'
+                        + '<div id="' + collapseId + '" class="collapse show">'
+                        + body
+                        + '</div>'
+                        + '</div>';
                 });
 
-                $('#capital-tracker-fleet-options-table tbody').html(rows.map(function (pilot) {
-                    var options = pilot.hulls
-                        .sort(function (left, right) {
-                            return String(fleetParkingGroup(left)).localeCompare(String(fleetParkingGroup(right)))
-                                || String(left.type_name || '').localeCompare(String(right.type_name || ''));
-                        })
-                        .map(function (hull) {
-                            return fleetOptionPill(hull, String(pilot.hulls[0].character_id || pilot.character));
-                        })
-                        .join('');
-
-                    return '<tr>'
-                        + '<td class="text-nowrap">' + escapeHtml(pilot.main) + '</td>'
-                        + '<td class="text-nowrap"><strong>' + escapeHtml(pilot.character) + '</strong></td>'
-                        + '<td><div class="capital-tracker-fleet-option-list">' + options + '</div></td>'
-                        + '<td class="text-right">' + escapeHtml(pilot.hulls.length) + '</td>'
-                        + '</tr>';
-                }).join(''));
+                $('.capital-tracker-fleet-pilot-options').html(cards.join('') || '<div class="text-muted mb-4">No pilot options match the current Fleet Helper filters.</div>');
+                $('.capital-tracker-fleet-options-count').text(
+                    visibleCharacters + ' pilots, '
+                    + ignoredCharacters + ' ignored, '
+                    + totalHulls + ' ' + pluralizeHull(totalHulls)
+                );
 
                 updateFleetSelectedOptionState();
             }
 
             function selectedFleetHulls() {
                 return Object.keys(capitalTrackerSelectedFleetHulls).map(function (key) {
+                    if (capitalTrackerIgnoredFleetCharacters[key]) {
+                        return null;
+                    }
+
                     return capitalTrackerSelectedFleetHulls[key];
                 }).filter(Boolean);
             }
@@ -2192,9 +2487,22 @@
                         var character = hull.character_name || hull.character_id || '-';
                         var system = hull.location_system || hull.location || 'Unknown';
                         var selection = hull.type_name || 'Unknown Capital';
+                        var match = hull.doctrine_match || {};
 
                         if (hull.dread_weapon_profile && hull.dread_weapon_profile.label) {
                             selection += ' (' + hull.dread_weapon_profile.label + ')';
+                        }
+
+                        if (hull.name) {
+                            selection += ' - ' + hull.name;
+                        }
+
+                        if (match.name) {
+                            selection += ' [' + match.name + (match.percent ? ' ' + match.percent + '%' : '') + ']';
+                        } else if (match.has_doctrine) {
+                            selection += ' [Not Doctrine' + (match.percent ? ' ' + match.percent + '%' : '') + ']';
+                        } else {
+                            selection += ' [No Doctrine]';
                         }
 
                         return character + ' - ' + system + ' - ' + selection;
@@ -2239,6 +2547,20 @@
                     $option.attr('aria-pressed', isSelected ? 'true' : 'false');
                 });
 
+                $('.capital-tracker-fleet-main-card').each(function () {
+                    var selectedCount = 0;
+
+                    $(this).find('.capital-tracker-fleet-character-row').each(function () {
+                        var characterKey = String($(this).data('character-key') || '');
+
+                        if (characterKey && !capitalTrackerIgnoredFleetCharacters[characterKey] && capitalTrackerSelectedFleetHulls[characterKey]) {
+                            selectedCount += 1;
+                        }
+                    });
+
+                    $(this).find('.capital-tracker-fleet-main-selected-count').text(selectedCount + ' selected');
+                });
+
                 renderFleetSelectedSummary();
             }
 
@@ -2247,11 +2569,13 @@
 
                 hulls.forEach(function (hull) {
                     var system = hull.location_system || 'Unknown';
+                    var region = hull.location_region || 'Unknown';
                     var group = fleetParkingGroup(hull);
 
                     if (!systems[system]) {
                         systems[system] = {
                             system: system,
+                            region: region,
                             hulls: 0,
                             groups: {}
                         };
@@ -2275,6 +2599,7 @@
                     }).join('');
 
                     return '<tr>'
+                        + '<td>' + escapeHtml(system.region) + '</td>'
                         + '<td>' + escapeHtml(system.system) + '</td>'
                         + '<td>' + groups + '</td>'
                         + '<td class="text-right">' + escapeHtml(system.hulls) + '</td>'
@@ -2313,11 +2638,15 @@
                 var names = parseFleetCharacterNames();
                 var $button = $('#capital-tracker-run-fleet-helper');
 
-                destroyFleetHelperTable('#capital-tracker-fleet-options-table');
                 destroyFleetHelperTable('#capital-tracker-fleet-parking-table');
                 destroyFleetHelperTable('#capital-tracker-fleet-hulls-table');
-                $('#capital-tracker-fleet-options-table tbody, #capital-tracker-fleet-parking-table tbody, #capital-tracker-fleet-hulls-table tbody').empty();
+                $('#capital-tracker-fleet-parking-table tbody, #capital-tracker-fleet-hulls-table tbody').empty();
+                $('.capital-tracker-fleet-pilot-options').empty();
                 capitalTrackerSelectedFleetHulls = {};
+                capitalTrackerIgnoredFleetCharacters = {};
+                capitalTrackerFleetHulls = [];
+                $('#capital-tracker-fleet-region-filter, #capital-tracker-fleet-system-filter').html('<option value="">All</option>').val('');
+                $('#capital-tracker-fleet-text-filter').val('');
                 $('.capital-tracker-fleet-summary-grid, .capital-tracker-fleet-summary-breakdown, .capital-tracker-fleet-selected-grid, .capital-tracker-fleet-selected-breakdown').empty();
                 $('#capital-tracker-copy-selected-capitals').prop('disabled', true);
                 $('.capital-tracker-fleet-helper-results').show();
@@ -2348,11 +2677,9 @@
                             || String(left.type_name || '').localeCompare(String(right.type_name || ''));
                     });
 
-                    renderFleetParking(hulls);
-                    renderFleetPilotOptions(hulls);
-                    renderFleetHulls(hulls);
-                    renderFleetDoctrineSummary(hulls);
-                    initializeFleetHelperTables();
+                    capitalTrackerFleetHulls = hulls;
+                    populateFleetFilters(capitalTrackerFleetHulls);
+                    renderFleetFilteredViews();
 
                     $('.capital-tracker-fleet-helper-summary').text(
                         (response.requested || names.length) + ' pasted, '
@@ -2370,7 +2697,8 @@
                     initializeCapitalTrackerTooltips();
                 }).fail(function () {
                     $('.capital-tracker-fleet-helper-summary').text('Fleet Helper failed to load.');
-                    $('#capital-tracker-fleet-options-table tbody, #capital-tracker-fleet-hulls-table tbody').html('');
+                    $('.capital-tracker-fleet-pilot-options').empty();
+                    $('#capital-tracker-fleet-hulls-table tbody').html('');
                     initializeFleetHelperTables();
                 }).always(function () {
                     $button.prop('disabled', false);
@@ -2632,6 +2960,9 @@
 
             $('#capital-tracker-run-fleet-helper').on('click', runFleetHelper);
 
+            $('#capital-tracker-fleet-region-filter, #capital-tracker-fleet-system-filter').on('change', renderFleetFilteredViews);
+            $('#capital-tracker-fleet-text-filter').on('input', renderFleetFilteredViews);
+
             $('#capital-tracker-fleet-members').on('keydown', function (event) {
                 if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
                     event.preventDefault();
@@ -2651,6 +2982,10 @@
                     return;
                 }
 
+                if (capitalTrackerIgnoredFleetCharacters[characterKey]) {
+                    return;
+                }
+
                 if (selectedKey && selectedKey === hullKey) {
                     delete capitalTrackerSelectedFleetHulls[characterKey];
                 } else {
@@ -2658,6 +2993,29 @@
                 }
 
                 updateFleetSelectedOptionState();
+            });
+
+            $(document).on('click', '.capital-tracker-fleet-ignore-character', function () {
+                var characterKey = String($(this).data('character-key') || '');
+
+                if (!characterKey) {
+                    return;
+                }
+
+                capitalTrackerIgnoredFleetCharacters[characterKey] = true;
+                delete capitalTrackerSelectedFleetHulls[characterKey];
+                renderFleetPilotOptions(filteredFleetHulls());
+            });
+
+            $(document).on('click', '.capital-tracker-fleet-restore-character', function () {
+                var characterKey = String($(this).data('character-key') || '');
+
+                if (!characterKey) {
+                    return;
+                }
+
+                delete capitalTrackerIgnoredFleetCharacters[characterKey];
+                renderFleetPilotOptions(filteredFleetHulls());
             });
 
             $(document).on('click', '#capital-tracker-copy-selected-capitals', function () {
