@@ -22,6 +22,8 @@ class CapitalShipCatalog
     const SHIP_GROUPS = [
         30 => 'supercapital',
         485 => 'capital',
+        4594 => 'capital',
+        5120 => 'capital',
         513 => 'capital',
         547 => 'capital',
         659 => 'supercapital',
@@ -32,8 +34,10 @@ class CapitalShipCatalog
 
     const GROUP_COLUMNS = [
         547 => 'Carriers',
+        5120 => 'Command Carriers',
         1538 => 'FAXes',
         485 => 'Dreads',
+        4594 => 'Lancer Dreads',
         659 => 'Supers',
         30 => 'Titans',
         883 => 'Rorquals',

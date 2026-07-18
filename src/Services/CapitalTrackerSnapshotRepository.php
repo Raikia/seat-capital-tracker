@@ -97,7 +97,7 @@ class CapitalTrackerSnapshotRepository
         ];
     }
 
-    public function fleetHelper(array $names, bool $includeSupercaps): array
+    public function fleetHelper(array $names, bool $includeSupercaps, array $composition = []): array
     {
         $snapshot = $this->current();
         $payload = $snapshot?->payload;
@@ -106,7 +106,7 @@ class CapitalTrackerSnapshotRepository
         if (!is_array($payload) || !isset($payload[$key])) {
             $this->dispatchRefresh();
 
-            $result = $this->dashboard->fleetHelperFromHulls($names, collect());
+            $result = $this->dashboard->fleetHelperFromHulls($names, collect(), $composition);
             $result['snapshot_ready'] = false;
             $result['snapshot_completed_at'] = null;
 
@@ -119,7 +119,8 @@ class CapitalTrackerSnapshotRepository
 
         $result = $this->dashboard->fleetHelperFromHulls(
             $names,
-            collect($payload[$key]['fleet_hulls'] ?? $payload[$key]['hulls'] ?? [])
+            collect($payload[$key]['fleet_hulls'] ?? $payload[$key]['hulls'] ?? []),
+            $composition
         );
         $result['snapshot_ready'] = array_key_exists('fleet_hulls', $payload[$key]);
         $result['snapshot_completed_at'] = $snapshot?->completed_at?->toIso8601String();

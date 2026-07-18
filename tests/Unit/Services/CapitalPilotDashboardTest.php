@@ -99,6 +99,32 @@ class CapitalPilotDashboardTest extends TestCase
         $this->assertSame(['Out Of Corp Capital Alt'], collect($result['hulls'])->pluck('character_name')->all());
     }
 
+    public function test_fleet_helper_marks_same_character_fleet_composition_ship_as_exchange(): void
+    {
+        $this->seedCapitalDashboardFixtures();
+        CapitalTrackerSetting::setBool(CapitalTrackerSetting::INCLUDE_ASSOCIATED_ALTS, true);
+
+        app(CapitalTrackerSnapshotRepository::class)->refresh();
+
+        $result = app(CapitalTrackerSnapshotRepository::class)->fleetHelper([
+            'Tracked Capital Pilot',
+        ], true, [
+            [
+                'name' => 'Tracked Capital Pilot',
+                'location' => 'Z-XMUC (Docked)',
+                'ship_type' => 'Eris',
+                'ship_class' => 'Interdictor',
+            ],
+        ]);
+
+        $hull = collect($result['hulls'])->firstWhere('character_name', 'Tracked Capital Pilot');
+
+        $this->assertNotNull($hull);
+        $this->assertSame('Eris', $hull['fleet_sacrifice']['ship_type']);
+        $this->assertSame('Interdictor', $hull['fleet_sacrifice']['ship_class']);
+        $this->assertSame('Z-XMUC (Docked)', $hull['fleet_sacrifice']['location']);
+    }
+
     private function seedCapitalDashboardFixtures(): void
     {
         $this->seedType(24483, 'Nidhoggur', 547);

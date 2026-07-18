@@ -178,6 +178,11 @@
             margin-bottom: .2rem;
         }
 
+        .badge-purple {
+            background-color: #7c3aed;
+            color: #fff;
+        }
+
         .capital-tracker-toolbar {
             display: flex;
             flex-wrap: wrap;
@@ -227,6 +232,22 @@
             gap: .75rem;
             grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             margin-bottom: 1rem;
+        }
+
+        .capital-tracker-fleet-category-filter {
+            border: 1px solid rgba(255, 255, 255, .12);
+            margin-bottom: 1rem;
+            padding: .75rem;
+        }
+
+        .capital-tracker-fleet-category-grid {
+            display: grid;
+            gap: .35rem .85rem;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        }
+
+        .capital-tracker-fleet-category-grid .form-check {
+            margin-bottom: 0;
         }
 
         .capital-tracker-fleet-main-card {
@@ -321,6 +342,54 @@
             flex-wrap: wrap;
             gap: .35rem;
             margin-bottom: 1.25rem;
+        }
+
+        .capital-tracker-fleet-exchange-summary {
+            margin-bottom: 1.25rem;
+        }
+
+        .capital-tracker-fleet-exchange-header {
+            align-items: center;
+            background: rgba(255, 255, 255, .045);
+            border: 1px solid rgba(255, 255, 255, .16);
+            color: inherit;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            padding: .55rem .75rem;
+            text-align: left;
+            width: 100%;
+        }
+
+        .capital-tracker-fleet-exchange-header:hover,
+        .capital-tracker-fleet-exchange-header:focus {
+            background: rgba(255, 255, 255, .075);
+            outline: none;
+        }
+
+        .capital-tracker-fleet-exchange-body {
+            border: 1px solid rgba(255, 255, 255, .16);
+            border-top: 0;
+            padding: .75rem;
+        }
+
+        .capital-tracker-fleet-exchange-summary table {
+            margin-bottom: 0;
+        }
+
+        .capital-tracker-fleet-pagination {
+            align-items: center;
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            justify-content: space-between;
+            margin-bottom: .85rem;
+        }
+
+        .capital-tracker-fleet-page-size {
+            display: inline-block;
+            margin-left: .35rem;
+            width: auto;
         }
 
         .capital-tracker-fleet-options-shell {
@@ -984,6 +1053,65 @@
                                 <input type="search" id="capital-tracker-fleet-text-filter" class="form-control" placeholder="Pilot, hull, doctrine, location">
                             </div>
                         </div>
+                        <div class="capital-tracker-fleet-category-filter rounded">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
+                                <label class="mb-0">Ship Categories</label>
+                                <div class="btn-group btn-group-xs">
+                                    <button type="button" class="btn btn-default btn-xs" id="capital-tracker-fleet-categories-all">All</button>
+                                    <button type="button" class="btn btn-default btn-xs" id="capital-tracker-fleet-categories-default">Default</button>
+                                </div>
+                            </div>
+                            <div class="capital-tracker-fleet-category-grid">
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="carrier" checked>
+                                    <span class="form-check-label">Carriers</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="command_carrier" checked>
+                                    <span class="form-check-label">Command Carriers</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="fax" checked>
+                                    <span class="form-check-label">FAX</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_lancer" checked>
+                                    <span class="form-check-label">Dreads (Lancer)</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_haw" checked>
+                                    <span class="form-check-label">Dreads (HAW)</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_anticap" checked>
+                                    <span class="form-check-label">Dreads (Anti-Cap)</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_other" checked>
+                                    <span class="form-check-label">Dreads (Other)</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="supercarrier">
+                                    <span class="form-check-label">Supercarriers</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="titan">
+                                    <span class="form-check-label">Titans</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="rorqual">
+                                    <span class="form-check-label">Rorquals</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="freighter">
+                                    <span class="form-check-label">Freighters</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="jump_freighter">
+                                    <span class="form-check-label">Jump Freighters</span>
+                                </label>
+                            </div>
+                        </div>
 
                         <h5>Fleet Doctrine Summary</h5>
                         <div class="capital-tracker-fleet-summary-grid"></div>
@@ -1014,7 +1142,9 @@
                                     <div class="capital-tracker-fleet-selected-summary">
                                         <div class="capital-tracker-fleet-selected-grid"></div>
                                         <div class="capital-tracker-fleet-selected-breakdown"></div>
+                                        <div class="capital-tracker-fleet-exchange-summary"></div>
                                     </div>
+                                    <div class="capital-tracker-fleet-pagination"></div>
                                     <div class="capital-tracker-fleet-pilot-options"></div>
                                 </div>
                             </div>
@@ -1072,6 +1202,8 @@
             var capitalTrackerFleetHulls = [];
             var capitalTrackerSelectedFleetHulls = {};
             var capitalTrackerIgnoredFleetCharacters = {};
+            var capitalTrackerFleetOptionsPage = 1;
+            var capitalTrackerFleetOptionsPageSize = 10;
 
             function initializeCapitalTrackerTable(selector, options) {
                 var $table = $(selector);
@@ -1807,6 +1939,10 @@
             function parkingBadgeClass(group) {
                 group = String(group || '').toLowerCase();
 
+                if (group.indexOf('lancer') !== -1) {
+                    return 'badge-purple';
+                }
+
                 if (group.indexOf('haw') !== -1) {
                     return 'badge-info';
                 }
@@ -1825,6 +1961,10 @@
 
                 if (group.indexOf('force auxiliary') !== -1) {
                     return 'badge-primary';
+                }
+
+                if (group.indexOf('command carrier') !== -1) {
+                    return 'badge-info';
                 }
 
                 if (group.indexOf('carrier') !== -1 && group.indexOf('super') === -1) {
@@ -1902,12 +2042,47 @@
                 return String(line || '').trim().split(/\t/)[0].trim();
             }
 
-            function parseFleetCharacterNames() {
+            function fleetCompositionFromLine(line) {
+                var parts = String(line || '').trim().split(/\t/);
+                var name = String(parts[0] || '').trim();
+
+                if (!name) {
+                    return null;
+                }
+
+                return {
+                    name: name,
+                    location: String(parts[1] || '').trim(),
+                    ship_type: String(parts[2] || '').trim(),
+                    ship_class: String(parts[3] || '').trim()
+                };
+            }
+
+            function parseFleetCompositionRows() {
                 var seen = {};
 
                 return $('#capital-tracker-fleet-members').val()
                     .split(/\r?\n/)
-                    .map(fleetCharacterNameFromLine)
+                    .map(fleetCompositionFromLine)
+                    .filter(function (row) {
+                        var key = normalizeFleetCharacterName(row ? row.name : '');
+
+                        if (!key || seen[key]) {
+                            return false;
+                        }
+
+                        seen[key] = true;
+                        return true;
+                    });
+            }
+
+            function parseFleetCharacterNames() {
+                var seen = {};
+
+                return parseFleetCompositionRows()
+                    .map(function (row) {
+                        return row.name;
+                    })
                     .filter(function (name) {
                         var key = normalizeFleetCharacterName(name);
 
@@ -1966,6 +2141,83 @@
                 return String($(selector).val() || '').toLowerCase();
             }
 
+            function selectedFleetCategories() {
+                return $('.capital-tracker-fleet-category:checked').map(function () {
+                    return String($(this).val() || '');
+                }).get();
+            }
+
+            function resetFleetCategoriesToDefault() {
+                var excludedDefaults = [
+                    'freighter',
+                    'jump_freighter',
+                    'rorqual',
+                    'supercarrier',
+                    'titan'
+                ];
+
+                $('.capital-tracker-fleet-category').each(function () {
+                    var value = String($(this).val() || '');
+
+                    $(this).prop('checked', excludedDefaults.indexOf(value) === -1);
+                });
+            }
+
+            function fleetHullCategory(hull) {
+                var group = String(hull.group_name || '').toLowerCase();
+                var profile = String((hull.dread_weapon_profile || {}).label || '').toLowerCase();
+
+                if (group === 'command carrier') {
+                    return 'command_carrier';
+                }
+
+                if (group === 'carrier') {
+                    return 'carrier';
+                }
+
+                if (group === 'force auxiliary') {
+                    return 'fax';
+                }
+
+                if (group === 'lancer dreadnought' || profile.indexOf('lancer') !== -1) {
+                    return 'dread_lancer';
+                }
+
+                if (group === 'dreadnought') {
+                    if (profile.indexOf('haw') !== -1) {
+                        return 'dread_haw';
+                    }
+
+                    if (profile.indexOf('anti-cap') !== -1) {
+                        return 'dread_anticap';
+                    }
+
+                    return 'dread_other';
+                }
+
+                if (group === 'supercarrier') {
+                    return 'supercarrier';
+                }
+
+                if (group === 'titan') {
+                    return 'titan';
+                }
+
+                if (group === 'industrial command ship') {
+                    return 'rorqual';
+                }
+
+                if (group === 'freighter') {
+                    return 'freighter';
+                }
+
+                if (group === 'jump freighter') {
+                    return 'jump_freighter';
+                }
+
+                return 'other';
+            }
+
             function populateFleetFilters(hulls) {
                 var currentRegion = $('#capital-tracker-fleet-region-filter').val() || '';
                 var currentSystem = $('#capital-tracker-fleet-system-filter').val() || '';
@@ -2021,8 +2273,13 @@
                 var region = fleetFilterValue('#capital-tracker-fleet-region-filter');
                 var system = fleetFilterValue('#capital-tracker-fleet-system-filter');
                 var query = fleetFilterValue('#capital-tracker-fleet-text-filter');
+                var categories = selectedFleetCategories();
 
                 return capitalTrackerFleetHulls.filter(function (hull) {
+                    if (categories.length === 0 || categories.indexOf(fleetHullCategory(hull)) === -1) {
+                        return false;
+                    }
+
                     if (region && String(hull.location_region || '').toLowerCase() !== region) {
                         return false;
                     }
@@ -2048,6 +2305,10 @@
                 initializeFleetHelperTables();
                 initializeCapitalTrackerTooltips();
                 updateFleetSelectedOptionState();
+            }
+
+            function resetFleetOptionsPage() {
+                capitalTrackerFleetOptionsPage = 1;
             }
 
             function fleetParkingGroup(hull) {
@@ -2261,6 +2522,10 @@
                 var region = hull.location_region ? ' / ' + hull.location_region : '';
                 var label = fleetParkingGroup(hull) + ' - ' + (hull.type_name || 'Unknown Hull');
                 var doctrine = fleetDoctrineStateLabel(state);
+                var sacrifice = hull.fleet_sacrifice || null;
+                var sacrificeHtml = sacrifice && sacrifice.ship_type
+                    ? '<div class="small text-warning mt-1"><i class="fas fa-exchange-alt"></i> Exchanges ' + escapeHtml(sacrifice.ship_type) + (sacrifice.ship_class ? ' (' + escapeHtml(sacrifice.ship_class) + ')' : '') + '</div>'
+                    : '';
 
                 return '<button type="button" class="capital-tracker-fleet-option-pill rounded" data-character-key="' + escapeHtml(characterKey) + '" data-hull="' + jsonAttr(hull) + '">'
                     + '<div class="d-flex justify-content-between align-items-start">'
@@ -2269,6 +2534,7 @@
                     + '</div>'
                     + '<div class="small text-muted mt-1">' + escapeHtml(location + region) + '</div>'
                     + '<div class="small text-muted">' + escapeHtml(hull.source === 'current_ship' ? 'Current Ship' : 'Asset') + (hull.name ? ' - ' + escapeHtml(hull.name) : '') + '</div>'
+                    + sacrificeHtml
                     + '</button>';
             }
 
@@ -2308,13 +2574,38 @@
                     totalHulls += 1;
                 });
 
-                var cards = Object.values(mains).sort(function (left, right) {
+                var sortedMains = Object.values(mains).sort(function (left, right) {
                     if (right.hulls !== left.hulls) {
                         return right.hulls - left.hulls;
                     }
 
                     return String(left.name).localeCompare(String(right.name));
-                }).map(function (main, index) {
+                });
+
+                sortedMains.forEach(function (main) {
+                    Object.values(main.characters).forEach(function (character) {
+                        if (capitalTrackerIgnoredFleetCharacters[character.key]) {
+                            ignoredCharacters += 1;
+                        } else {
+                            visibleCharacters += 1;
+                        }
+                    });
+                });
+
+                var pageSize = Math.max(1, parseInt(capitalTrackerFleetOptionsPageSize, 10) || 10);
+                var totalPages = Math.max(1, Math.ceil(sortedMains.length / pageSize));
+
+                if (capitalTrackerFleetOptionsPage > totalPages) {
+                    capitalTrackerFleetOptionsPage = totalPages;
+                }
+
+                if (capitalTrackerFleetOptionsPage < 1) {
+                    capitalTrackerFleetOptionsPage = 1;
+                }
+
+                var pageStart = (capitalTrackerFleetOptionsPage - 1) * pageSize;
+                var pagedMains = sortedMains.slice(pageStart, pageStart + pageSize);
+                var cards = pagedMains.map(function (main, index) {
                     var collapseId = 'capital-tracker-fleet-main-' + index;
                     var characters = Object.values(main.characters).sort(function (left, right) {
                         if (right.hulls.length !== left.hulls.length) {
@@ -2342,7 +2633,6 @@
                             .join('');
 
                         if (isIgnored) {
-                            ignoredCharacters += 1;
                             return '<div class="capital-tracker-fleet-character-row is-ignored" data-character-key="' + escapeHtml(character.key) + '">'
                                 + '<div class="capital-tracker-fleet-character-meta">'
                                 + '<div>'
@@ -2358,8 +2648,6 @@
                                 + '</div>'
                                 + '</div>';
                         }
-
-                        visibleCharacters += 1;
 
                         return '<div class="capital-tracker-fleet-character-row" data-character-key="' + escapeHtml(character.key) + '">'
                             + '<div class="capital-tracker-fleet-character-meta">'
@@ -2389,6 +2677,7 @@
                 });
 
                 $('.capital-tracker-fleet-pilot-options').html(cards.join('') || '<div class="text-muted mb-4">No pilot options match the current Fleet Helper filters.</div>');
+                renderFleetPilotPagination(sortedMains.length, pageStart, Math.min(pageStart + pageSize, sortedMains.length), totalPages);
                 $('.capital-tracker-fleet-options-count').text(
                     visibleCharacters + ' pilots, '
                     + ignoredCharacters + ' ignored, '
@@ -2396,6 +2685,33 @@
                 );
 
                 updateFleetSelectedOptionState();
+            }
+
+            function renderFleetPilotPagination(totalAccounts, pageStart, pageEnd, totalPages) {
+                if (totalAccounts <= 0) {
+                    $('.capital-tracker-fleet-pagination').empty();
+                    return;
+                }
+
+                $('.capital-tracker-fleet-pagination').html(
+                    '<div class="text-muted">'
+                    + 'Showing accounts ' + escapeHtml(pageStart + 1) + ' to ' + escapeHtml(pageEnd) + ' of ' + escapeHtml(totalAccounts)
+                    + '</div>'
+                    + '<div class="d-flex align-items-center flex-wrap">'
+                    + '<label class="mb-0 mr-2 text-muted">Accounts per page'
+                    + '<select class="form-control form-control-sm capital-tracker-fleet-page-size">'
+                    + [5, 10, 25, 50].map(function (size) {
+                        return '<option value="' + size + '"' + (size === capitalTrackerFleetOptionsPageSize ? ' selected' : '') + '>' + size + '</option>';
+                    }).join('')
+                    + '</select>'
+                    + '</label>'
+                    + '<div class="btn-group btn-group-sm" role="group" aria-label="Pilot option pages">'
+                    + '<button type="button" class="btn btn-default capital-tracker-fleet-page-prev" ' + (capitalTrackerFleetOptionsPage <= 1 ? 'disabled' : '') + '><i class="fas fa-chevron-left"></i></button>'
+                    + '<button type="button" class="btn btn-default disabled">Page ' + escapeHtml(capitalTrackerFleetOptionsPage) + ' / ' + escapeHtml(totalPages) + '</button>'
+                    + '<button type="button" class="btn btn-default capital-tracker-fleet-page-next" ' + (capitalTrackerFleetOptionsPage >= totalPages ? 'disabled' : '') + '><i class="fas fa-chevron-right"></i></button>'
+                    + '</div>'
+                    + '</div>'
+                );
             }
 
             function selectedFleetHulls() {
@@ -2474,6 +2790,58 @@
                 $('.capital-tracker-fleet-selected-breakdown').html(
                     breakdown.join('') || '<span class="text-muted">Click one option per pilot to plan selected capitals.</span>'
                 );
+
+                renderFleetExchangeSummary(hulls);
+            }
+
+            function renderFleetExchangeSummary(hulls) {
+                var exchanges = hulls.filter(function (hull) {
+                    return hull.fleet_sacrifice && hull.fleet_sacrifice.ship_type;
+                });
+                var wasOpen = $('#capital-tracker-fleet-exchange-collapse').hasClass('show');
+
+                if (!exchanges.length) {
+                    $('.capital-tracker-fleet-exchange-summary').empty();
+                    return;
+                }
+
+                $('.capital-tracker-fleet-exchange-summary').html(
+                    '<button type="button" class="capital-tracker-fleet-exchange-header rounded" data-toggle="collapse" data-target="#capital-tracker-fleet-exchange-collapse" aria-expanded="' + (wasOpen ? 'true' : 'false') + '" aria-controls="capital-tracker-fleet-exchange-collapse">'
+                    + '<span><strong>Exchanges</strong><span class="badge badge-warning ml-2">' + escapeHtml(exchanges.length) + '</span></span>'
+                    + '<span class="text-muted"><i class="fas fa-chevron-down"></i></span>'
+                    + '</button>'
+                    + '<div id="capital-tracker-fleet-exchange-collapse" class="collapse' + (wasOpen ? ' show' : '') + '">'
+                    + '<div class="capital-tracker-fleet-exchange-body rounded-bottom">'
+                    + '<div class="table-responsive">'
+                    + '<table class="table table-sm table-hover">'
+                    + '<thead><tr><th>Character</th><th>Gives Up</th><th>Selected Capital</th><th>System</th></tr></thead>'
+                    + '<tbody>'
+                    + exchanges.sort(function (left, right) {
+                        return String(left.character_name || left.character_id || '').localeCompare(String(right.character_name || right.character_id || ''));
+                    }).map(function (hull) {
+                        var sacrifice = hull.fleet_sacrifice || {};
+                        var givesUp = sacrifice.ship_type || '-';
+                        var selected = hull.type_name || 'Unknown Capital';
+
+                        if (sacrifice.ship_class) {
+                            givesUp += ' (' + sacrifice.ship_class + ')';
+                        }
+
+                        if (hull.name) {
+                            selected += ' - ' + hull.name;
+                        }
+
+                        return '<tr>'
+                            + '<td class="text-nowrap">' + escapeHtml(hull.character_name || hull.character_id || '-') + '</td>'
+                            + '<td class="text-warning">' + escapeHtml(givesUp) + '</td>'
+                            + '<td>' + escapeHtml(selected) + '</td>'
+                            + '<td class="text-nowrap">' + escapeHtml(hull.location_system || hull.location || 'Unknown') + '</td>'
+                            + '</tr>';
+                    }).join('')
+                    + '</tbody></table></div>'
+                    + '</div>'
+                    + '</div>'
+                );
             }
 
             function selectedCapitalExportText() {
@@ -2488,6 +2856,7 @@
                         var system = hull.location_system || hull.location || 'Unknown';
                         var selection = hull.type_name || 'Unknown Capital';
                         var match = hull.doctrine_match || {};
+                        var sacrifice = hull.fleet_sacrifice || null;
 
                         if (hull.dread_weapon_profile && hull.dread_weapon_profile.label) {
                             selection += ' (' + hull.dread_weapon_profile.label + ')';
@@ -2503,6 +2872,10 @@
                             selection += ' [Not Doctrine' + (match.percent ? ' ' + match.percent + '%' : '') + ']';
                         } else {
                             selection += ' [No Doctrine]';
+                        }
+
+                        if (sacrifice && sacrifice.ship_type) {
+                            selection += ' - exchanges ' + sacrifice.ship_type;
                         }
 
                         return character + ' - ' + system + ' - ' + selection;
@@ -2611,6 +2984,7 @@
                 $('#capital-tracker-fleet-hulls-table tbody').html(hulls.map(function (hull) {
                     var location = escapeHtml(hull.location || 'Unknown');
                     var shipClass = escapeHtml(hull.group_name || '-');
+                    var source = escapeHtml(hull.source === 'current_ship' ? 'Current Ship' : 'Asset');
 
                     if (hull.location_system) {
                         location += '<div class="small text-muted">' + escapeHtml(hull.location_system) + '</div>';
@@ -2620,6 +2994,10 @@
                         shipClass += ' <span class="badge ' + escapeHtml(hull.dread_weapon_profile.badge || 'badge-secondary') + ' ml-1">' + escapeHtml(hull.dread_weapon_profile.label) + '</span>';
                     }
 
+                    if (hull.fleet_sacrifice && hull.fleet_sacrifice.ship_type) {
+                        source += '<div class="small text-warning"><i class="fas fa-exchange-alt"></i> Exchanges ' + escapeHtml(hull.fleet_sacrifice.ship_type) + '</div>';
+                    }
+
                     return '<tr>'
                         + '<td class="text-nowrap">' + escapeHtml(hull.main_character_name || hull.main_character_id || '-') + '</td>'
                         + '<td class="text-nowrap"><strong>' + escapeHtml(hull.character_name || hull.character_id || '-') + '</strong></td>'
@@ -2627,7 +3005,7 @@
                         + '<td class="text-nowrap"><strong>' + escapeHtml(hull.type_name || '-') + '</strong></td>'
                         + '<td>' + escapeHtml(hull.name || '-') + '</td>'
                         + '<td>' + location + '</td>'
-                        + '<td class="text-nowrap">' + escapeHtml(hull.source === 'current_ship' ? 'Current Ship' : 'Asset') + '</td>'
+                        + '<td class="text-nowrap">' + source + '</td>'
                         + '<td class="text-nowrap">' + doctrineBadgeHtml(hull.doctrine_match) + '</td>'
                         + '<td class="text-right text-nowrap">' + fleetHullActions(hull) + '</td>'
                         + '</tr>';
@@ -2636,6 +3014,7 @@
 
             function runFleetHelper() {
                 var names = parseFleetCharacterNames();
+                var composition = parseFleetCompositionRows();
                 var $button = $('#capital-tracker-run-fleet-helper');
 
                 destroyFleetHelperTable('#capital-tracker-fleet-parking-table');
@@ -2644,10 +3023,12 @@
                 $('.capital-tracker-fleet-pilot-options').empty();
                 capitalTrackerSelectedFleetHulls = {};
                 capitalTrackerIgnoredFleetCharacters = {};
+                resetFleetOptionsPage();
+                resetFleetCategoriesToDefault();
                 capitalTrackerFleetHulls = [];
                 $('#capital-tracker-fleet-region-filter, #capital-tracker-fleet-system-filter').html('<option value="">All</option>').val('');
                 $('#capital-tracker-fleet-text-filter').val('');
-                $('.capital-tracker-fleet-summary-grid, .capital-tracker-fleet-summary-breakdown, .capital-tracker-fleet-selected-grid, .capital-tracker-fleet-selected-breakdown').empty();
+                $('.capital-tracker-fleet-summary-grid, .capital-tracker-fleet-summary-breakdown, .capital-tracker-fleet-selected-grid, .capital-tracker-fleet-selected-breakdown, .capital-tracker-fleet-exchange-summary, .capital-tracker-fleet-pagination').empty();
                 $('#capital-tracker-copy-selected-capitals').prop('disabled', true);
                 $('.capital-tracker-fleet-helper-results').show();
                 $('.capital-tracker-fleet-helper-unmatched').hide().empty();
@@ -2667,7 +3048,8 @@
                     url: '{{ route('capital-tracker.fleet-helper') }}',
                     data: {
                         _token: '{{ csrf_token() }}',
-                        characters: names
+                        characters: names,
+                        fleet_composition: composition
                     }
                 }).done(function (response) {
                     var hulls = (response.hulls || []).sort(function (left, right) {
@@ -2960,8 +3342,28 @@
 
             $('#capital-tracker-run-fleet-helper').on('click', runFleetHelper);
 
-            $('#capital-tracker-fleet-region-filter, #capital-tracker-fleet-system-filter').on('change', renderFleetFilteredViews);
-            $('#capital-tracker-fleet-text-filter').on('input', renderFleetFilteredViews);
+            $('#capital-tracker-fleet-region-filter, #capital-tracker-fleet-system-filter').on('change', function () {
+                resetFleetOptionsPage();
+                renderFleetFilteredViews();
+            });
+            $('#capital-tracker-fleet-text-filter').on('input', function () {
+                resetFleetOptionsPage();
+                renderFleetFilteredViews();
+            });
+            $(document).on('change', '.capital-tracker-fleet-category', function () {
+                resetFleetOptionsPage();
+                renderFleetFilteredViews();
+            });
+            $(document).on('click', '#capital-tracker-fleet-categories-all', function () {
+                $('.capital-tracker-fleet-category').prop('checked', true);
+                resetFleetOptionsPage();
+                renderFleetFilteredViews();
+            });
+            $(document).on('click', '#capital-tracker-fleet-categories-default', function () {
+                resetFleetCategoriesToDefault();
+                resetFleetOptionsPage();
+                renderFleetFilteredViews();
+            });
 
             $('#capital-tracker-fleet-members').on('keydown', function (event) {
                 if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -2993,6 +3395,26 @@
                 }
 
                 updateFleetSelectedOptionState();
+            });
+
+            $(document).on('click', '.capital-tracker-fleet-page-prev', function () {
+                if (capitalTrackerFleetOptionsPage <= 1) {
+                    return;
+                }
+
+                capitalTrackerFleetOptionsPage -= 1;
+                renderFleetPilotOptions(filteredFleetHulls());
+            });
+
+            $(document).on('click', '.capital-tracker-fleet-page-next', function () {
+                capitalTrackerFleetOptionsPage += 1;
+                renderFleetPilotOptions(filteredFleetHulls());
+            });
+
+            $(document).on('change', '.capital-tracker-fleet-page-size', function () {
+                capitalTrackerFleetOptionsPageSize = parseInt($(this).val(), 10) || 10;
+                resetFleetOptionsPage();
+                renderFleetPilotOptions(filteredFleetHulls());
             });
 
             $(document).on('click', '.capital-tracker-fleet-ignore-character', function () {

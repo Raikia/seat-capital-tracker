@@ -51,18 +51,35 @@ class CapitalPilotDashboard
         return $this->hullsFromRows($this->buildRows($includeSupercaps), $includeSupercaps);
     }
 
-    public function fleetHelper(array $names, bool $includeSupercaps = true): array
+    public function fleetHelper(array $names, bool $includeSupercaps = true, array $composition = []): array
     {
-        return $this->fleetHelperFromHulls($names, $this->accountHulls($includeSupercaps));
+        return $this->fleetHelperFromHulls($names, $this->accountHulls($includeSupercaps), $composition);
     }
 
-    public function fleetHelperFromHulls(array $names, Collection|array $hulls): array
+    public function fleetHelperFromHulls(array $names, Collection|array $hulls, array $composition = []): array
     {
         $requestedNames = collect($names)
             ->map(fn ($name) => trim((string) $name))
             ->filter()
             ->unique(fn ($name) => mb_strtolower($name))
             ->values();
+        $compositionByName = collect($composition)
+            ->mapWithKeys(function (array $row) {
+                $name = trim((string) ($row['name'] ?? ''));
+
+                if ($name === '') {
+                    return [];
+                }
+
+                return [
+                    mb_strtolower($name) => [
+                        'name' => $name,
+                        'location' => trim((string) ($row['location'] ?? '')),
+                        'ship_type' => trim((string) ($row['ship_type'] ?? '')),
+                        'ship_class' => trim((string) ($row['ship_class'] ?? '')),
+                    ],
+                ];
+            });
 
         if ($requestedNames->isEmpty()) {
             return [
@@ -80,6 +97,16 @@ class CapitalPilotDashboard
             ->get(['character_id', 'name']);
         $matchedNames = $matchedCharacters
             ->mapWithKeys(fn (CharacterInfo $character) => [mb_strtolower($character->name) => true]);
+        $sacrificesByCharacterId = $matchedCharacters
+            ->mapWithKeys(function (CharacterInfo $character) use ($compositionByName) {
+                $composition = $compositionByName->get(mb_strtolower($character->name));
+
+                if (!$composition || ($composition['ship_type'] ?? '') === '') {
+                    return [];
+                }
+
+                return [$character->character_id => $composition];
+            });
         $accountKeys = $matchedCharacters
             ->map(fn (CharacterInfo $character) => $this->mainCharacterKey($character))
             ->filter()
@@ -87,6 +114,23 @@ class CapitalPilotDashboard
             ->values();
         $matchedHulls = collect($hulls)
             ->filter(fn (array $hull) => $accountKeys->contains((string) ($hull['main_character_key'] ?? '')))
+            ->map(function (array $hull) use ($sacrificesByCharacterId) {
+                $sacrifice = $sacrificesByCharacterId->get((int) ($hull['character_id'] ?? 0));
+
+                if (!$sacrifice) {
+                    unset($hull['fleet_sacrifice']);
+
+                    return $hull;
+                }
+
+                $hull['fleet_sacrifice'] = [
+                    'ship_type' => $sacrifice['ship_type'],
+                    'ship_class' => $sacrifice['ship_class'],
+                    'location' => $sacrifice['location'],
+                ];
+
+                return $hull;
+            })
             ->sortBy([
                 ['main_character_name', 'asc'],
                 ['character_name', 'asc'],
@@ -571,6 +615,20 @@ class CapitalPilotDashboard
 
     private function dreadWeaponProfile(array $hull): ?array
     {
+        if ((int) ($hull['group_id'] ?? 0) === 4594) {
+            return [
+                'type' => 'lancer',
+                'label' => 'Lancer',
+                'badge' => 'badge-purple',
+                'weapons' => collect($hull['fit_items'] ?? [])
+                    ->where('slot_group', 'High Slots')
+                    ->pluck('type_name')
+                    ->unique()
+                    ->values()
+                    ->all(),
+            ];
+        }
+
         if ((int) ($hull['group_id'] ?? 0) !== 485) {
             return null;
         }

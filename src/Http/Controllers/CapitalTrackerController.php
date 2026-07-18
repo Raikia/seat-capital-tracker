@@ -32,11 +32,16 @@ class CapitalTrackerController extends Controller
         $data = $request->validate([
             'characters' => 'required|array',
             'characters.*' => 'nullable|string|max:255',
+            'fleet_composition' => 'nullable|array',
+            'fleet_composition.*.name' => 'nullable|string|max:255',
+            'fleet_composition.*.location' => 'nullable|string|max:255',
+            'fleet_composition.*.ship_type' => 'nullable|string|max:255',
+            'fleet_composition.*.ship_class' => 'nullable|string|max:255',
         ]);
         $canSeeSupercaps = auth()->user()->can('seat-capital-tracker.see_supercaps');
 
         return response()->json($snapshots->compactFleetHelperResult(
-            $snapshots->fleetHelper($data['characters'], $canSeeSupercaps)
+            $snapshots->fleetHelper($data['characters'], $canSeeSupercaps, $data['fleet_composition'] ?? [])
         ));
     }
 
