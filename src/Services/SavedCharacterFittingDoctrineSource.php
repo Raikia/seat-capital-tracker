@@ -22,7 +22,7 @@ class SavedCharacterFittingDoctrineSource
             && Schema::hasTable('character_fitting_items');
     }
 
-    public function search(string $query): array
+    public function search(string $query, bool $includeSupercaps = true): array
     {
         $query = trim($query);
 
@@ -39,6 +39,10 @@ class SavedCharacterFittingDoctrineSource
         return CharacterFitting::query()
             ->with('characterName', 'shipType')
             ->whereIn('character_id', $characterIds)
+            ->whereHas('shipType', function ($shipQuery) use ($includeSupercaps) {
+                $shipQuery->whereIn('groupID', array_keys(CapitalShipCatalog::SHIP_GROUPS))
+                    ->when(!$includeSupercaps, fn ($query) => $query->whereNotIn('groupID', [30, 659]));
+            })
             ->where(function ($builder) use ($query) {
                 $builder->where('name', 'like', '%' . $this->escapeLike($query) . '%')
                     ->orWhereHas('shipType', fn ($shipQuery) => $shipQuery->where('typeName', 'like', '%' . $this->escapeLike($query) . '%'))
@@ -55,7 +59,7 @@ class SavedCharacterFittingDoctrineSource
             ->all();
     }
 
-    public function payload(int $id): ?array
+    public function payload(int $id, bool $includeSupercaps = true): ?array
     {
         if (!$this->isAvailable()) {
             return null;
@@ -72,7 +76,7 @@ class SavedCharacterFittingDoctrineSource
             ->whereIn('character_id', $characterIds)
             ->find($id);
 
-        if (!$fit) {
+        if (!$fit || !$this->canViewFit($fit, $includeSupercaps)) {
             return null;
         }
 
@@ -116,6 +120,17 @@ class SavedCharacterFittingDoctrineSource
                 ->values()
                 ->all(),
         ];
+    }
+
+    private function canViewFit(CharacterFitting $fit, bool $includeSupercaps): bool
+    {
+        $groupId = (int) optional($fit->shipType)->groupID;
+
+        if (!array_key_exists($groupId, CapitalShipCatalog::SHIP_GROUPS)) {
+            return false;
+        }
+
+        return $includeSupercaps || CapitalShipCatalog::SHIP_GROUPS[$groupId] !== 'supercapital';
     }
 
     private function doctrineName(CharacterFitting $fit): string

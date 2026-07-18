@@ -254,7 +254,7 @@ class SeatFittingDoctrineSync
     private function eftText(string $shipName, string $fitName, array $items): string
     {
         $groups = collect($items)->groupBy('slot_group');
-        $order = ['Low Slots', 'Medium Slots', 'High Slots', 'Rigs', 'Subsystem Slots', 'Drone Bay', 'Cargo', 'Fighter Bay'];
+        $order = ['Low Slots', 'Medium Slots', 'High Slots', 'Rigs', 'Subsystem Slots', 'Drone Bay', 'Cargo', 'Fighter Bay', 'Fighter Tubes'];
         $sections = [];
 
         foreach ($order as $slotGroup) {

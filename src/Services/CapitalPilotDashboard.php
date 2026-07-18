@@ -513,6 +513,9 @@ class CapitalPilotDashboard
                     ]);
 
                     $hull['dread_weapon_profile'] = $this->dreadWeaponProfile($hull);
+                    $category = $this->catalog->categoryForHull($hull);
+                    $hull['category_key'] = $category['key'];
+                    $hull['category_label'] = $category['label'];
                     $hull['doctrine_match'] = $this->doctrineMatcher->bestMatch($hull, $includeSupercaps);
 
                     return $hull;

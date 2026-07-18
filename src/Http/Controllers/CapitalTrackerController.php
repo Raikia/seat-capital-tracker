@@ -5,13 +5,14 @@ namespace Raikia\SeatCapitalTracker\Http\Controllers;
 use Illuminate\Http\Request;
 use Raikia\SeatCapitalTracker\Jobs\RefreshCapitalTrackerSnapshot;
 use Raikia\SeatCapitalTracker\Services\CapitalPilotDashboard;
+use Raikia\SeatCapitalTracker\Services\CapitalShipCatalog;
 use Raikia\SeatCapitalTracker\Services\CapitalTrackerSnapshotRepository;
 use Raikia\SeatCapitalTracker\Services\DoctrineFitMatcher;
 use Seat\Web\Http\Controllers\Controller;
 
 class CapitalTrackerController extends Controller
 {
-    public function index(Request $request, CapitalTrackerSnapshotRepository $snapshots)
+    public function index(Request $request, CapitalTrackerSnapshotRepository $snapshots, CapitalShipCatalog $catalog)
     {
         $canSeeSupercaps = auth()->user()->can('seat-capital-tracker.see_supercaps');
         $data = $snapshots->dashboardData($canSeeSupercaps);
@@ -21,10 +22,11 @@ class CapitalTrackerController extends Controller
         $freshness = $data['freshness'];
         $shipGroups = $data['shipGroups'];
         $snapshotStatus = $data['snapshotStatus'];
+        $fleetCategories = $catalog->hullCategories($canSeeSupercaps);
         $class = $request->get('class');
         $ownership = $request->get('ownership');
 
-        return view('seat-capital-tracker::index', compact('pilots', 'hulls', 'summary', 'freshness', 'shipGroups', 'class', 'ownership', 'canSeeSupercaps', 'snapshotStatus'));
+        return view('seat-capital-tracker::index', compact('pilots', 'hulls', 'summary', 'freshness', 'shipGroups', 'fleetCategories', 'class', 'ownership', 'canSeeSupercaps', 'snapshotStatus'));
     }
 
     public function fleetHelper(Request $request, CapitalTrackerSnapshotRepository $snapshots)

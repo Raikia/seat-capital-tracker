@@ -740,11 +740,7 @@
                                 : (!($match['has_doctrine'] ?? false)
                                     ? 'No Doctrine'
                                     : ('Not Doctrine - ' . ($match['percent'] ?? 0) . '%'));
-                            $parkingGroup = $hull['group_name'] ?: 'Unknown';
-
-                            if (!empty($hull['dread_weapon_profile'])) {
-                                $parkingGroup .= ': ' . $hull['dread_weapon_profile']['label'];
-                            }
+                            $parkingGroup = $hull['category_label'] ?? ($hull['group_name'] ?: 'Unknown');
                         ?>
                         <tr
                             data-table-kind="hulls"
@@ -1062,54 +1058,17 @@
                                 </div>
                             </div>
                             <div class="capital-tracker-fleet-category-grid">
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="carrier" checked>
-                                    <span class="form-check-label">Carriers</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="command_carrier" checked>
-                                    <span class="form-check-label">Command Carriers</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="fax" checked>
-                                    <span class="form-check-label">FAX</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_lancer" checked>
-                                    <span class="form-check-label">Dreads (Lancer)</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_haw" checked>
-                                    <span class="form-check-label">Dreads (HAW)</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_anticap" checked>
-                                    <span class="form-check-label">Dreads (Anti-Cap)</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="dread_other" checked>
-                                    <span class="form-check-label">Dreads (Other)</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="supercarrier">
-                                    <span class="form-check-label">Supercarriers</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="titan">
-                                    <span class="form-check-label">Titans</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="rorqual">
-                                    <span class="form-check-label">Rorquals</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="freighter">
-                                    <span class="form-check-label">Freighters</span>
-                                </label>
-                                <label class="form-check">
-                                    <input class="form-check-input capital-tracker-fleet-category" type="checkbox" value="jump_freighter">
-                                    <span class="form-check-label">Jump Freighters</span>
-                                </label>
+                                @foreach($fleetCategories as $fleetCategory)
+                                    <label class="form-check">
+                                        <input
+                                            class="form-check-input capital-tracker-fleet-category"
+                                            type="checkbox"
+                                            value="{{ $fleetCategory['key'] }}"
+                                            data-default="{{ !empty($fleetCategory['default']) ? '1' : '0' }}"
+                                            {{ !empty($fleetCategory['default']) ? 'checked' : '' }}>
+                                        <span class="form-check-label">{{ $fleetCategory['label'] }}</span>
+                                    </label>
+                                @endforeach
                             </div>
                         </div>
 
@@ -2141,82 +2100,7 @@
                 return String($(selector).val() || '').toLowerCase();
             }
 
-            function selectedFleetCategories() {
-                return $('.capital-tracker-fleet-category:checked').map(function () {
-                    return String($(this).val() || '');
-                }).get();
-            }
-
-            function resetFleetCategoriesToDefault() {
-                var excludedDefaults = [
-                    'freighter',
-                    'jump_freighter',
-                    'rorqual',
-                    'supercarrier',
-                    'titan'
-                ];
-
-                $('.capital-tracker-fleet-category').each(function () {
-                    var value = String($(this).val() || '');
-
-                    $(this).prop('checked', excludedDefaults.indexOf(value) === -1);
-                });
-            }
-
-            function fleetHullCategory(hull) {
-                var group = String(hull.group_name || '').toLowerCase();
-                var profile = String((hull.dread_weapon_profile || {}).label || '').toLowerCase();
-
-                if (group === 'command carrier') {
-                    return 'command_carrier';
-                }
-
-                if (group === 'carrier') {
-                    return 'carrier';
-                }
-
-                if (group === 'force auxiliary') {
-                    return 'fax';
-                }
-
-                if (group === 'lancer dreadnought' || profile.indexOf('lancer') !== -1) {
-                    return 'dread_lancer';
-                }
-
-                if (group === 'dreadnought') {
-                    if (profile.indexOf('haw') !== -1) {
-                        return 'dread_haw';
-                    }
-
-                    if (profile.indexOf('anti-cap') !== -1) {
-                        return 'dread_anticap';
-                    }
-
-                    return 'dread_other';
-                }
-
-                if (group === 'supercarrier') {
-                    return 'supercarrier';
-                }
-
-                if (group === 'titan') {
-                    return 'titan';
-                }
-
-                if (group === 'industrial command ship') {
-                    return 'rorqual';
-                }
-
-                if (group === 'freighter') {
-                    return 'freighter';
-                }
-
-                if (group === 'jump freighter') {
-                    return 'jump_freighter';
-                }
-
-                return 'other';
-            }
+            @include('seat-capital-tracker::partials.fleet-helper-category-scripts')
 
             function populateFleetFilters(hulls) {
                 var currentRegion = $('#capital-tracker-fleet-region-filter').val() || '';
@@ -2309,16 +2193,6 @@
 
             function resetFleetOptionsPage() {
                 capitalTrackerFleetOptionsPage = 1;
-            }
-
-            function fleetParkingGroup(hull) {
-                var group = hull.group_name || 'Unknown';
-
-                if (hull.dread_weapon_profile && hull.dread_weapon_profile.label) {
-                    group += ': ' + hull.dread_weapon_profile.label;
-                }
-
-                return group;
             }
 
             function doctrineBadgeHtml(match) {

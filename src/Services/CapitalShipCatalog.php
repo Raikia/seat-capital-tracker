@@ -45,6 +45,21 @@ class CapitalShipCatalog
         902 => 'Jump Freighters',
     ];
 
+    const HULL_CATEGORIES = [
+        'carrier' => ['label' => 'Carriers', 'default' => true],
+        'command_carrier' => ['label' => 'Command Carriers', 'default' => true],
+        'fax' => ['label' => 'FAX', 'default' => true],
+        'dread_lancer' => ['label' => 'Dreads (Lancer)', 'default' => true],
+        'dread_haw' => ['label' => 'Dreads (HAW)', 'default' => true],
+        'dread_anticap' => ['label' => 'Dreads (Anti-Cap)', 'default' => true],
+        'dread_other' => ['label' => 'Dreads (Other)', 'default' => true],
+        'supercarrier' => ['label' => 'Supercarriers', 'default' => false, 'supercapital' => true],
+        'titan' => ['label' => 'Titans', 'default' => false, 'supercapital' => true],
+        'rorqual' => ['label' => 'Rorquals', 'default' => false],
+        'freighter' => ['label' => 'Freighters', 'default' => false],
+        'jump_freighter' => ['label' => 'Jump Freighters', 'default' => false],
+    ];
+
     public function groupColumns(bool $includeSupercaps = true): array
     {
         return collect(self::GROUP_COLUMNS)
@@ -136,6 +151,52 @@ class CapitalShipCatalog
     public function isSupercapitalGroup(?int $groupId): bool
     {
         return (self::SHIP_GROUPS[$groupId] ?? null) === 'supercapital';
+    }
+
+    public function hullCategories(bool $includeSupercaps = true): array
+    {
+        return collect(self::HULL_CATEGORIES)
+            ->reject(fn (array $category) => !$includeSupercaps && !empty($category['supercapital']))
+            ->map(fn (array $category, string $key) => [
+                'key' => $key,
+                'label' => $category['label'],
+                'default' => (bool) ($category['default'] ?? false),
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function categoryForHull(array $hull): array
+    {
+        $categoryKey = match ((int) ($hull['group_id'] ?? 0)) {
+            547 => 'carrier',
+            5120 => 'command_carrier',
+            1538 => 'fax',
+            4594 => 'dread_lancer',
+            659 => 'supercarrier',
+            30 => 'titan',
+            883 => 'rorqual',
+            513 => 'freighter',
+            902 => 'jump_freighter',
+            485 => $this->dreadCategory($hull['dread_weapon_profile']['type'] ?? null),
+            default => 'other',
+        };
+
+        return [
+            'key' => $categoryKey,
+            'label' => self::HULL_CATEGORIES[$categoryKey]['label'] ?? ($hull['group_name'] ?? 'Other'),
+            'default' => (bool) (self::HULL_CATEGORIES[$categoryKey]['default'] ?? false),
+        ];
+    }
+
+    private function dreadCategory(?string $profileType): string
+    {
+        return match ($profileType) {
+            'haw' => 'dread_haw',
+            'anti_cap' => 'dread_anticap',
+            'lancer' => 'dread_lancer',
+            default => 'dread_other',
+        };
     }
 
     private function shipGroups(bool $includeSupercaps): array

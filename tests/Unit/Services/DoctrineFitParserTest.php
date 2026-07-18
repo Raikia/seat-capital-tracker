@@ -46,4 +46,22 @@ EFT;
         $this->assertSame('Cargo', $items['Nanite Repair Paste']['slot_group']);
         $this->assertSame(250, $items['Nanite Repair Paste']['quantity']);
     }
+
+    public function test_it_treats_comma_separated_loaded_charges_as_cargo(): void
+    {
+        $this->seedType(24483, 'Nidhoggur', 547);
+        $this->seedType(3331, 'Small Ancillary Armor Repairer', 60);
+        $this->seedType(28668, 'Nanite Repair Paste', 86);
+
+        $fit = <<<EFT
+[Nidhoggur, Loaded Charge Fit]
+Small Ancillary Armor Repairer, Nanite Repair Paste
+EFT;
+
+        $parsed = (new DoctrineFitParser(new EveAssetFlagMapper()))->parse($fit);
+        $items = collect($parsed['items'])->keyBy(fn (array $item) => $item['type_name'] . ':' . $item['slot_group']);
+
+        $this->assertSame('Low Slots', $items['Small Ancillary Armor Repairer:Low Slots']['slot_group']);
+        $this->assertSame('Cargo', $items['Nanite Repair Paste:Cargo']['slot_group']);
+    }
 }

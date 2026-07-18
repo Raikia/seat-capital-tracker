@@ -242,12 +242,12 @@ class CapitalTrackerSettingsController extends Controller
     {
         $query = trim((string) $request->input('q', ''));
 
-        return response()->json(['results' => $source->search($query)]);
+        return response()->json(['results' => $source->search($query, auth()->user()->can('seat-capital-tracker.see_supercaps'))]);
     }
 
     public function showSavedFitting(int $fittingId, SavedCharacterFittingDoctrineSource $source)
     {
-        $payload = $source->payload($fittingId);
+        $payload = $source->payload($fittingId, auth()->user()->can('seat-capital-tracker.see_supercaps'));
 
         if (!$payload) {
             abort(404);

@@ -80,7 +80,8 @@ class DoctrineFitParser
                 continue;
             }
 
-            foreach ($this->lineItems($line) as [$itemName, $quantity]) {
+            foreach ($this->lineItems($line) as $lineItem) {
+                [$itemName, $quantity, $slotOverride] = $lineItem;
                 $type = $this->resolveType($itemName);
 
                 if (!$type) {
@@ -92,7 +93,7 @@ class DoctrineFitParser
                     continue;
                 }
 
-                $slotGroup = $explicitSlotGroup ?: $this->slotGroupForSection($sectionIndex, $type);
+                $slotGroup = $slotOverride ?: ($explicitSlotGroup ?: $this->slotGroupForSection($sectionIndex, $type));
                 $typeId = (int) $type->typeID;
                 $key = $typeId . ':' . $slotGroup;
 
@@ -136,7 +137,7 @@ class DoctrineFitParser
             [$name, $quantity] = $this->parseItem(trim($part));
 
             if ($name !== '') {
-                $items[] = [$name, $quantity];
+                $items[] = [$name, $quantity, count($items) > 0 ? 'Cargo' : null];
             }
         }
 
