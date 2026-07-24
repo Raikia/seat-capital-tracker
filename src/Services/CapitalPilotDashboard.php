@@ -509,6 +509,10 @@ class CapitalPilotDashboard
                         'main_character_id' => $row['main_character_id'],
                         'main_character_name' => $row['main_character_name'],
                         'main_character_key' => $row['main_character_id'] ?: $row['main_character_name'] ?: $row['character_id'],
+                        'corporation_id' => $row['corporation_id'],
+                        'corporation_name' => $row['corporation_name'],
+                        'alliance_id' => $row['alliance_id'],
+                        'alliance_name' => $row['alliance_name'],
                         'ship_class' => CapitalShipCatalog::SHIP_GROUPS[$asset['group_id'] ?? null] ?? null,
                     ]);
 

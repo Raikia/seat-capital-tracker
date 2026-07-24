@@ -493,8 +493,11 @@
                             </button>
                         </form>
                     @endcan
+                    <button type="button" class="btn btn-default btn-sm" id="capital-tracker-dashboard-access-list">
+                        <i class="fas fa-id-card mr-1"></i> Access List Helper
+                    </button>
                     <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#capital-tracker-fleet-helper-modal">
-                        <i class="fas fa-users"></i> Fleet Helper
+                        <i class="fas fa-users mr-1"></i> Fleet Helper
                     </button>
                 </div>
             </div>
@@ -750,6 +753,10 @@
                             data-location-system="{{ $hull['location_system'] ?? '' }}"
                             data-character-id="{{ $hull['character_id'] }}"
                             data-character-name="{{ $hull['character_name'] ?: $hull['character_id'] }}"
+                            data-corporation-id="{{ $hull['corporation_id'] ?? '' }}"
+                            data-corporation-name="{{ $hull['corporation_name'] ?? '' }}"
+                            data-alliance-id="{{ $hull['alliance_id'] ?? '' }}"
+                            data-alliance-name="{{ $hull['alliance_name'] ?? '' }}"
                             data-main-character-key="{{ $hull['main_character_id'] ?: $hull['main_character_name'] ?: $hull['character_id'] }}"
                             data-main-character="{{ $hull['main_character_name'] ?: $hull['main_character_id'] ?: '-' }}"
                             data-ship-type="{{ $hull['type_name'] }}"
@@ -1005,6 +1012,43 @@
         </div>
     </div>
 
+    <div class="modal fade" id="capital-tracker-access-list-modal" tabindex="-1" role="dialog" aria-labelledby="capital-tracker-access-list-modal-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="capital-tracker-access-list-modal-title">Access List Helper</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="capital-tracker-access-list-summary text-muted mb-3"></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-3" id="capital-tracker-access-list-table">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Name</th>
+                                    <th class="text-right">Pilots</th>
+                                    <th>Covered</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <label for="capital-tracker-access-list-copy">Copy List</label>
+                    <textarea id="capital-tracker-access-list-copy" class="form-control" rows="8" readonly></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" id="capital-tracker-copy-access-list">
+                        <i class="fas fa-copy"></i> Copy List
+                    </button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="capital-tracker-fleet-helper-modal" tabindex="-1" role="dialog" aria-labelledby="capital-tracker-fleet-helper-modal-title" aria-hidden="true">
         <div class="modal-dialog modal-xl capital-tracker-fleet-helper-dialog" role="document">
             <div class="modal-content">
@@ -1094,9 +1138,14 @@
                                 <div class="capital-tracker-fleet-options-body">
                                     <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
                                         <div class="text-muted">Click one option per pilot to plan selected capitals. Ignore characters that are not available for this fleet.</div>
-                                        <button type="button" class="btn btn-default btn-xs" id="capital-tracker-copy-selected-capitals" disabled>
-                                            <i class="fas fa-copy"></i> Copy Selected
-                                        </button>
+                                        <div class="capital-tracker-toolbar">
+                                            <button type="button" class="btn btn-default btn-xs" id="capital-tracker-fleet-access-list" disabled>
+                                                <i class="fas fa-id-card mr-1"></i> Access List Helper
+                                            </button>
+                                            <button type="button" class="btn btn-default btn-xs" id="capital-tracker-copy-selected-capitals" disabled>
+                                                <i class="fas fa-copy mr-1"></i> Copy Selected
+                                            </button>
+                                        </div>
                                     </div>
                                     <div class="capital-tracker-fleet-selected-summary">
                                         <div class="capital-tracker-fleet-selected-grid"></div>
@@ -2621,7 +2670,7 @@
                 var hulls = selectedFleetHulls();
                 var totals = selectedFleetTotals(hulls);
 
-                $('#capital-tracker-copy-selected-capitals').prop('disabled', hulls.length === 0);
+                $('#capital-tracker-copy-selected-capitals, #capital-tracker-fleet-access-list').prop('disabled', hulls.length === 0);
 
                 $('.capital-tracker-fleet-selected-grid').html([
                     {
@@ -2755,6 +2804,188 @@
                         return character + ' - ' + system + ' - ' + selection;
                     })
                     .join("\n");
+            }
+
+            function accessPilotKey(pilot) {
+                return String(pilot.character_id || pilot.character_name || '').toLowerCase();
+            }
+
+            function accessGroupKey(prefix, id, name) {
+                return prefix + ':' + (id || String(name || '').toLowerCase());
+            }
+
+            function uniqueAccessPilots(pilots) {
+                var byCharacter = {};
+
+                pilots.forEach(function (pilot) {
+                    var key = accessPilotKey(pilot);
+
+                    if (!key) {
+                        return;
+                    }
+
+                    byCharacter[key] = {
+                        character_id: pilot.character_id || '',
+                        character_name: pilot.character_name || pilot.character_id || '-',
+                        corporation_id: pilot.corporation_id || '',
+                        corporation_name: pilot.corporation_name || '',
+                        alliance_id: pilot.alliance_id || '',
+                        alliance_name: pilot.alliance_name || ''
+                    };
+                });
+
+                return Object.values(byCharacter);
+            }
+
+            function accessListFromPilots(pilots) {
+                pilots = uniqueAccessPilots(pilots);
+
+                var minimumCorpPilots = 2;
+                var minimumAllianceCorps = 2;
+                var covered = {};
+                var rows = [];
+                var allianceGroups = {};
+                var corpGroups = {};
+
+                pilots.forEach(function (pilot) {
+                    if (pilot.alliance_id || pilot.alliance_name) {
+                        var allianceKey = accessGroupKey('alliance', pilot.alliance_id, pilot.alliance_name);
+
+                        if (!allianceGroups[allianceKey]) {
+                            allianceGroups[allianceKey] = {
+                                id: pilot.alliance_id,
+                                name: pilot.alliance_name || ('Alliance #' + pilot.alliance_id),
+                                pilots: [],
+                                corps: {}
+                            };
+                        }
+
+                        allianceGroups[allianceKey].pilots.push(pilot);
+
+                        if (pilot.corporation_id || pilot.corporation_name) {
+                            allianceGroups[allianceKey].corps[accessGroupKey('corp', pilot.corporation_id, pilot.corporation_name)] = pilot.corporation_name || ('Corporation #' + pilot.corporation_id);
+                        }
+                    }
+                });
+
+                Object.values(allianceGroups).forEach(function (alliance) {
+                    var corpCount = Object.keys(alliance.corps).length;
+
+                    if (corpCount < minimumAllianceCorps) {
+                        return;
+                    }
+
+                    alliance.pilots.forEach(function (pilot) {
+                        covered[accessPilotKey(pilot)] = true;
+                    });
+
+                    rows.push({
+                        type: 'Alliance',
+                        name: alliance.name,
+                        pilots: alliance.pilots.length,
+                        covered: corpCount + ' corps'
+                    });
+                });
+
+                pilots.forEach(function (pilot) {
+                    if (covered[accessPilotKey(pilot)]) {
+                        return;
+                    }
+
+                    if (!(pilot.corporation_id || pilot.corporation_name)) {
+                        return;
+                    }
+
+                    var corpKey = accessGroupKey('corp', pilot.corporation_id, pilot.corporation_name);
+
+                    if (!corpGroups[corpKey]) {
+                        corpGroups[corpKey] = {
+                            id: pilot.corporation_id,
+                            name: pilot.corporation_name || ('Corporation #' + pilot.corporation_id),
+                            pilots: []
+                        };
+                    }
+
+                    corpGroups[corpKey].pilots.push(pilot);
+                });
+
+                Object.values(corpGroups).forEach(function (corp) {
+                    if (corp.pilots.length < minimumCorpPilots) {
+                        return;
+                    }
+
+                    corp.pilots.forEach(function (pilot) {
+                        covered[accessPilotKey(pilot)] = true;
+                    });
+
+                    rows.push({
+                        type: 'Corporation',
+                        name: corp.name,
+                        pilots: corp.pilots.length,
+                        covered: corp.pilots.length + ' pilots'
+                    });
+                });
+
+                pilots.forEach(function (pilot) {
+                    if (covered[accessPilotKey(pilot)]) {
+                        return;
+                    }
+
+                    rows.push({
+                        type: 'Character',
+                        name: pilot.character_name,
+                        pilots: 1,
+                        covered: pilot.corporation_name || pilot.alliance_name || '-'
+                    });
+                });
+
+                return rows.sort(function (left, right) {
+                    var order = { Alliance: 0, Corporation: 1, Character: 2 };
+
+                    return (order[left.type] - order[right.type])
+                        || String(left.name).localeCompare(String(right.name));
+                });
+            }
+
+            function dashboardAccessPilots() {
+                return filteredHullNodes().map(function (node) {
+                    var $row = $(node);
+
+                    return {
+                        character_id: $row.data('character-id'),
+                        character_name: $row.data('character-name'),
+                        corporation_id: $row.data('corporation-id'),
+                        corporation_name: $row.data('corporation-name'),
+                        alliance_id: $row.data('alliance-id'),
+                        alliance_name: $row.data('alliance-name')
+                    };
+                });
+            }
+
+            function renderAccessListModal(title, pilots) {
+                var rows = accessListFromPilots(pilots);
+                var uniquePilots = uniqueAccessPilots(pilots);
+                var copyText = rows.map(function (row) {
+                    return row.name;
+                }).join("\n");
+
+                $('#capital-tracker-access-list-modal-title').text(title);
+                $('.capital-tracker-access-list-summary').text(
+                    rows.length
+                        ? rows.length + ' access list ' + (rows.length === 1 ? 'entry' : 'entries') + ' covering ' + uniquePilots.length + ' unique ' + (uniquePilots.length === 1 ? 'pilot' : 'pilots') + '.'
+                        : 'No capital pilots found for this view.'
+                );
+                $('#capital-tracker-access-list-table tbody').html(rows.map(function (row) {
+                    return '<tr>'
+                        + '<td class="text-nowrap">' + escapeHtml(row.type) + '</td>'
+                        + '<td><strong>' + escapeHtml(row.name) + '</strong></td>'
+                        + '<td class="text-right">' + escapeHtml(row.pilots) + '</td>'
+                        + '<td>' + escapeHtml(row.covered) + '</td>'
+                        + '</tr>';
+                }).join('') || '<tr><td colspan="4" class="text-center text-muted">No access list entries found.</td></tr>');
+                $('#capital-tracker-access-list-copy').val(copyText);
+                $('#capital-tracker-copy-access-list').prop('disabled', !copyText);
+                $('#capital-tracker-access-list-modal').toggleClass('capital-tracker-stacked-modal', $('#capital-tracker-fleet-helper-modal').hasClass('show')).modal('show');
             }
 
             function copyTextToClipboard(text) {
@@ -2903,7 +3134,7 @@
                 $('#capital-tracker-fleet-region-filter, #capital-tracker-fleet-system-filter').html('<option value="">All</option>').val('');
                 $('#capital-tracker-fleet-text-filter').val('');
                 $('.capital-tracker-fleet-summary-grid, .capital-tracker-fleet-summary-breakdown, .capital-tracker-fleet-selected-grid, .capital-tracker-fleet-selected-breakdown, .capital-tracker-fleet-exchange-summary, .capital-tracker-fleet-pagination').empty();
-                $('#capital-tracker-copy-selected-capitals').prop('disabled', true);
+                $('#capital-tracker-copy-selected-capitals, #capital-tracker-fleet-access-list').prop('disabled', true);
                 $('.capital-tracker-fleet-helper-results').show();
                 $('.capital-tracker-fleet-helper-unmatched').hide().empty();
 
@@ -3330,6 +3561,26 @@
                 });
             });
 
+            $(document).on('click', '#capital-tracker-dashboard-access-list', function () {
+                renderAccessListModal('Dashboard Access List', dashboardAccessPilots());
+            });
+
+            $(document).on('click', '#capital-tracker-fleet-access-list', function () {
+                renderAccessListModal('Fleet Helper Access List', selectedFleetHulls());
+            });
+
+            $(document).on('click', '#capital-tracker-copy-access-list', function () {
+                var text = $('#capital-tracker-access-list-copy').val();
+
+                if (!text) {
+                    return;
+                }
+
+                copyTextToClipboard(text).catch(function () {
+                    downloadText('capital-tracker-access-list.txt', text + "\n");
+                });
+            });
+
             $(document).on('click', '.capital-tracker-view-fit', function () {
                 var fit = $(this).data('fit') || {};
 
@@ -3371,7 +3622,7 @@
                 hydrateComparePayload(compare).then(showCompareModal);
             });
 
-            $('#capital-tracker-fit-modal, #capital-tracker-compare-modal').on('hidden.bs.modal', function () {
+            $('#capital-tracker-fit-modal, #capital-tracker-compare-modal, #capital-tracker-access-list-modal').on('hidden.bs.modal', function () {
                 $(this).removeClass('capital-tracker-stacked-modal');
 
                 if ($('#capital-tracker-fleet-helper-modal').hasClass('show')) {
