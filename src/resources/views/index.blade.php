@@ -2814,6 +2814,12 @@
                 return prefix + ':' + (id || String(name || '').toLowerCase());
             }
 
+            function knownAccessName(name) {
+                name = String(name || '').trim();
+
+                return name && name.toLowerCase() !== 'unknown' ? name : '';
+            }
+
             function uniqueAccessPilots(pilots) {
                 var byCharacter = {};
 
@@ -2828,9 +2834,9 @@
                         character_id: pilot.character_id || '',
                         character_name: pilot.character_name || pilot.character_id || '-',
                         corporation_id: pilot.corporation_id || '',
-                        corporation_name: pilot.corporation_name || '',
+                        corporation_name: knownAccessName(pilot.corporation_name),
                         alliance_id: pilot.alliance_id || '',
-                        alliance_name: pilot.alliance_name || ''
+                        alliance_name: knownAccessName(pilot.alliance_name)
                     };
                 });
 
@@ -2848,13 +2854,13 @@
                 var corpGroups = {};
 
                 pilots.forEach(function (pilot) {
-                    if (pilot.alliance_id || pilot.alliance_name) {
+                    if (pilot.alliance_name) {
                         var allianceKey = accessGroupKey('alliance', pilot.alliance_id, pilot.alliance_name);
 
                         if (!allianceGroups[allianceKey]) {
                             allianceGroups[allianceKey] = {
                                 id: pilot.alliance_id,
-                                name: pilot.alliance_name || ('Alliance #' + pilot.alliance_id),
+                                name: pilot.alliance_name,
                                 pilots: [],
                                 corps: {}
                             };
@@ -2892,7 +2898,7 @@
                         return;
                     }
 
-                    if (!(pilot.corporation_id || pilot.corporation_name)) {
+                    if (!pilot.corporation_name) {
                         return;
                     }
 
@@ -2901,7 +2907,7 @@
                     if (!corpGroups[corpKey]) {
                         corpGroups[corpKey] = {
                             id: pilot.corporation_id,
-                            name: pilot.corporation_name || ('Corporation #' + pilot.corporation_id),
+                            name: pilot.corporation_name,
                             pilots: []
                         };
                     }
